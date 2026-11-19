@@ -1,8 +1,16 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Gamepad2, Github, GraduationCap, Mail, Palmtree } from 'lucide-react'
+import { ArrowUpRight, FolderKanban, Gamepad2, Github, GraduationCap, Mail, Palmtree } from 'lucide-react'
 import MaskReveal from '../components/motion/MaskReveal'
 
 const BUILDS = [
+  {
+    icon: FolderKanban,
+    name: '精选项目',
+    en: 'Selected Work',
+    desc: '内容管线、维保系统原型与硕士毕业设计：说明实际实现、Agent 辅助边界和尚未对齐的证据。',
+    href: '/projects',
+    internal: true,
+  },
   {
     icon: Palmtree,
     name: 'AI绿洲（本站）',
@@ -22,7 +30,7 @@ const BUILDS = [
     icon: Github,
     name: '数据科学项目集',
     en: 'MSc Data Science Portfolio',
-    desc: '硕士期间的课程作品集：PySpark 跑 NYC 出租车大数据、Power BI 交互仪表盘、R 行为数据分析、PyTorch 深度学习……笔记本和报告都在。',
+    desc: '硕士期间的课程材料：PySpark 数据建模原型、Power BI 单页看板、R 数据分析等。 notebook、报告与各自的验证边界分开说明。',
     href: 'https://github.com/Brian-Lin-C/ncl-msc-data-science-projects',
   },
 ]
@@ -64,11 +72,10 @@ export default function AboutPage() {
         </MaskReveal>
         <MaskReveal delay={0.1}>
           <p className="mt-6 max-w-[34em] leading-loose text-muted">
-            数据这一侧，我用 PySpark 在 Databricks 上跑过 NYC 出租车大数据，
-            用 R 追过 MOOC 学习者弃课的原因，也用 Power BI 把英格兰的能耗数据做成过
-            会讲故事的仪表盘；模型这一侧，PyTorch 是主力，毕业论文拿 CNN-Transformer
-            做了 NILM 用电分解。前端是自学的副业——React 加 TypeScript，
-            这个网站本身就是成果之一。
+            数据这一侧，我用 PySpark 设计过 NYC 出租车数据建模原型，用 R 分析过
+            MOOC 退出问卷，也用 Power Query 和 Power BI 做过住宅能效单页看板；
+            模型这一侧，毕业设计用 PyTorch 设计 CNN-Transformer 做 NILM 用电分解。
+            前端是自学的副业——React 加 TypeScript，这个网站本身就是成果之一。
           </p>
         </MaskReveal>
         <MaskReveal delay={0.18}>

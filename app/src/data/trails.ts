@@ -481,8 +481,21 @@ export const trails: Trail[] = [
     en: 'Frontend Motion & Components Trail',
     level: '进阶',
     description:
-      '从前端黑话到能搭出一个带高级动效的落地页。不需要设计背景，复制粘贴就能出效果，但走完这条小径你会知道为什么这样动、怎么改得更对味。全英文资源，但可视化示例丰富，代码可直接复制运行。',
+      '从前端黑话到能搭出一个带高级动效的落地页。先用中文文档理解基础，再结合可视化示例和可复制代码练习；不需要设计背景。',
     steps: [
+      {
+        id: 'mdn-css-transitions',
+        stage: 'STAGE 0 · 中文入门',
+        stageGoal: '先理解过渡属性、时长和触发条件，再开始复制组件代码。',
+        title: 'MDN：使用 CSS 过渡',
+        note: '中文官方文档，从 transition-property、duration 到完整示例都有。先弄清动画为什么触发，后面改组件时就不会只碰运气。',
+        url: 'https://developer.mozilla.org/zh-CN/docs/Web/CSS/CSS_transitions/Using_CSS_transitions',
+        lang: '中文',
+        level: '新手',
+        kind: '官方文档',
+        free: true,
+        direct: true,
+      },
       {
         id: 'vibehub-trail',
         stage: 'STAGE 0 · 术语扫盲',

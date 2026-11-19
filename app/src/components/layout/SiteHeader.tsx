@@ -9,12 +9,13 @@ import { setScrollLocked } from '../../hooks/useLenis'
 
 const NAV = [
   { no: '01', zh: '首页', en: 'Home', to: '/' },
-  { no: '02', zh: '驿站', en: 'Stations', to: '/nav' },
-  { no: '03', zh: '小径', en: 'Trails', to: '/trails' },
-  { no: '04', zh: '观测', en: 'Writings', to: '/blog' },
-  { no: '05', zh: '词典', en: 'Lexicon', to: '/glossary' },
-  { no: '06', zh: '游戏厅', en: 'Arcade', to: '/toys' },
-  { no: '07', zh: '关于', en: 'About', to: '/about' },
+  { no: '02', zh: '作品', en: 'Work', to: '/projects' },
+  { no: '03', zh: '驿站', en: 'Stations', to: '/nav' },
+  { no: '04', zh: '小径', en: 'Trails', to: '/trails' },
+  { no: '05', zh: '观测', en: 'Writings', to: '/blog' },
+  { no: '06', zh: '词典', en: 'Lexicon', to: '/glossary' },
+  { no: '07', zh: '游戏厅', en: 'Arcade', to: '/toys' },
+  { no: '08', zh: '关于', en: 'About', to: '/about' },
 ]
 
 export default function SiteHeader() {
@@ -58,14 +59,14 @@ export default function SiteHeader() {
         }`}
       >
       <Magnetic>
-        <Link to="/" className="font-mono2 text-sm tracking-[0.2em] text-fg">
+        <Link to="/" className="shrink-0 whitespace-nowrap font-mono2 text-sm tracking-[0.2em] text-fg">
           <OasisMark className="oasis-mark mr-2" />
           AI OASIS <span className="text-muted">· AI绿洲</span>
         </Link>
       </Magnetic>
 
       <div className="flex items-center gap-4 md:gap-6">
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav className="hidden items-center gap-5 xl:flex">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} className={linkCls} end={n.to === '/'}>
               {({ isActive }) => (
@@ -86,7 +87,7 @@ export default function SiteHeader() {
         </nav>
         <ThemeToggle />
         <button
-          className="text-fg transition-transform duration-300 active:scale-90 md:hidden"
+          className="text-fg transition-transform duration-300 active:scale-90 xl:hidden"
           onClick={() => setOpen(true)}
           aria-label="打开菜单"
           aria-expanded={open}

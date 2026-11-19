@@ -5,10 +5,13 @@ import SiteHeader from '../src/components/layout/SiteHeader'
 import SiteFooter from '../src/components/layout/SiteFooter'
 
 describe('布局', () => {
-  it('Header 含品牌与三个编号导航项', () => {
+  it('Header 含品牌与主要编号导航项', () => {
     render(<MemoryRouter><SiteHeader /></MemoryRouter>)
+    const brand = screen.getByRole('link', { name: /AI OASIS.*AI绿洲/ })
+    expect(brand).toHaveClass('shrink-0', 'whitespace-nowrap')
     expect(screen.getByText(/AI绿洲/)).toBeInTheDocument()
     expect(screen.getByText('首页')).toBeInTheDocument()
+    expect(screen.getByText('作品')).toBeInTheDocument()
     expect(screen.getByText('驿站')).toBeInTheDocument()
     expect(screen.getByText('观测')).toBeInTheDocument()
   })

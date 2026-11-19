@@ -14,6 +14,8 @@ import ToyPlayPage from './pages/ToyPlayPage'
 import BlogList from './pages/BlogList'
 import BlogPost from './pages/BlogPost'
 import AboutPage from './pages/AboutPage'
+import ProjectsPage from './pages/ProjectsPage'
+import ProjectDetailPage from './pages/ProjectDetailPage'
 import NotFound from './pages/NotFound'
 import CursorGlow from './components/motion/CursorGlow'
 
@@ -33,6 +35,8 @@ function AnimatedRoutes() {
       >
         <Routes location={location}>
           <Route path="/" element={<Home />} />
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/projects/:slug" element={<ProjectDetailPage />} />
           <Route path="/nav" element={<NavPage />} />
           <Route path="/trails" element={<TrailsPage />} />
           <Route path="/glossary" element={<GlossaryPage />} />

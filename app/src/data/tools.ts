@@ -63,8 +63,8 @@ export const tools: Tool[] = [
   // ── 编程 ── 前端资源与动效 ──────────────
   { id: 'vibehub', name: 'VibeHub', description: 'Vibe Coding 术语图鉴，用大白话解释前端、后端、AI 术语，每个术语配可视化示例', url: 'https://vibe-hub.org', category: '编程', featured: false, pricing: '免费', origin: '海外', direct: true, bestFor: '用大白话快速搞懂前后端与 AI 术语' },
   { id: 'motionsites', name: 'MotionSites.ai', description: '动效网站 AI 提示词库，收录 100+ 精美 Hero Section 动效提示词，结构化涵盖 React 组件、Tailwind 样式、动画行为', url: 'https://motionsites.ai', category: '编程', featured: false, pricing: '免费', origin: '海外', direct: false, bestFor: '找 Hero Section 动效提示词直接生成' },
-  { id: 'reactbits', name: 'React Bits', description: '开源免费的 React 动画组件库，165+ 组件和背景，支持 JS/TS + CSS/Tailwind 四种写法，直接复制代码即用', url: 'https://reactbits.dev', category: '编程', featured: true, pricing: '免费', origin: '海外', direct: true, bestFor: '复制即用的高质量 React 动画组件' },
-  { id: 'uiverse', name: 'Uiverse', description: '全球最大的开源 UI 元素库，7000+ 社区创作元素，MIT 协议免费商用，支持多格式复制', url: 'https://uiverse.io', category: '编程', featured: true, pricing: '免费', origin: '海外', direct: true, bestFor: '找开源 UI 元素直接复制到项目' },
+  { id: 'reactbits', name: 'React Bits', description: '开源免费的 React 动画组件库，165+ 组件和背景，支持 JS/TS + CSS/Tailwind 四种写法，直接复制代码即用', url: 'https://reactbits.dev', category: '编程', featured: false, pricing: '免费', origin: '海外', direct: true, bestFor: '复制即用的高质量 React 动画组件' },
+  { id: 'uiverse', name: 'Uiverse', description: '全球最大的开源 UI 元素库，7000+ 社区创作元素，MIT 协议免费商用，支持多格式复制', url: 'https://uiverse.io', category: '编程', featured: false, pricing: '免费', origin: '海外', direct: true, bestFor: '找开源 UI 元素直接复制到项目' },
   { id: 'motion', name: 'Motion', description: 'React 生态最主流的动画库，支持弹簧物理、拖拽手势、滚动联动、布局变形等效果', url: 'https://motion.dev', category: '编程', featured: false, pricing: '免费', origin: '海外', direct: true, bestFor: 'React 项目加弹簧物理与手势动画' },
   { id: 'aceternity', name: 'Aceternity UI', description: '200+ 现成高级落地页组件库，基于 React + Tailwind CSS + Motion，复制粘贴即用', url: 'https://ui.aceternity.com', category: '编程', featured: false, pricing: '部分免费', origin: '海外', direct: true, bestFor: '快速搭建高级落地页' },
 
