@@ -5,9 +5,9 @@ export type LegacyRouteTarget =
   | { type: 'external'; to: string }
 
 const resourceTargets: Record<string, string> = {
-  '/nav': '/resources#tools',
-  '/trails': '/resources#trails',
-  '/toys': '/resources#experiments',
+  '/nav': '/resources/tools',
+  '/trails': '/resources/trails',
+  '/toys': '/resources/experiments',
 }
 
 const blogTargets: Record<string, LegacyRouteTarget> = {

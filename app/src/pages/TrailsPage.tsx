@@ -9,7 +9,13 @@ import MaskReveal from '../components/motion/MaskReveal'
 const LEVEL_ICON: Record<TrailLevel, string> = { 新手: '🌱', 进阶: '🌿', 硬核: '🌳' }
 const LEVELS: Array<TrailLevel | '全部'> = ['全部', '新手', '进阶', '硬核']
 
-export default function TrailsPage({ embedded = false }: { embedded?: boolean }) {
+export default function TrailsPage({
+  embedded = false,
+  headingLevel: Heading = 'h2',
+}: {
+  embedded?: boolean
+  headingLevel?: 'h1' | 'h2'
+}) {
   const [query, setQuery] = useState('')
   const [level, setLevel] = useState<TrailLevel | '全部'>('全部')
   const [onlyCn, setOnlyCn] = useState(false)
@@ -34,14 +40,14 @@ export default function TrailsPage({ embedded = false }: { embedded?: boolean })
     }`
 
   return (
-    <section id="trails" aria-label="学习小径" className={embedded ? 'mt-24 scroll-mt-28' : 'mx-auto max-w-4xl px-6 pb-32 pt-32 md:pt-40'}>
+    <section id="trails" aria-label="学习小径" className={embedded ? 'mt-12 scroll-mt-28' : 'mx-auto max-w-4xl px-6 pb-32 pt-32 md:pt-40'}>
       <MaskReveal>
         <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">Trails</span>
       </MaskReveal>
       <MaskReveal delay={0.12}>
-        <h2 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">
+        <Heading className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">
           学习小径
-        </h2>
+        </Heading>
       </MaskReveal>
       <MaskReveal delay={0.2}>
         <p className="mt-4 max-w-[32em] text-muted">

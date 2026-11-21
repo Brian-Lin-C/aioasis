@@ -28,7 +28,7 @@ describe('资源指南与词典下架页', () => {
     expect(screen.getByText(/没有找到这篇资源指南/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /返回资源指南/ })).toHaveAttribute(
       'href',
-      '/resources#guides',
+      '/resources/guides',
     )
   })
 
@@ -38,7 +38,7 @@ describe('资源指南与词典下架页', () => {
     expect(screen.getByText(/词典正文与术语数据已从主站移除/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /查看资源指南/ })).toHaveAttribute(
       'href',
-      '/resources#guides',
+      '/resources/guides',
     )
     expect(screen.getByRole('link', { name: /返回首页/ })).toHaveAttribute('href', '/')
     expect(screen.queryByText(/复制追问/)).not.toBeInTheDocument()

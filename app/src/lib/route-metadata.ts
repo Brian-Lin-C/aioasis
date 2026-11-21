@@ -1,5 +1,6 @@
 import { SITE_NAME } from '../config/site'
 import { getProject } from '../data/projects'
+import { getResourceSection } from '../data/resource-sections'
 import { getGuide } from './guides'
 
 export interface RouteMetadataValue {
@@ -26,6 +27,13 @@ export function getRouteMetadata(pathname: string): RouteMetadataValue {
   if (pathname === '/resources') return {
     title: `AI绿洲资源区｜${SITE_NAME}`,
     description: '集中浏览审核后的资源指南、AI 工具驿站、学习小径和浏览器小实验。',
+  }
+  if (pathname.startsWith('/resources/')) {
+    const section = getResourceSection(pathname.slice('/resources/'.length).replace(/\/+$/, ''))
+    if (section) return {
+      title: `${section.title}｜AI绿洲资源区｜${SITE_NAME}`,
+      description: section.description,
+    }
   }
   if (pathname.startsWith('/guides/')) {
     const guide = getGuide(decodeURIComponent(pathname.slice('/guides/'.length)).replace(/\/+$/, ''))

@@ -7,6 +7,7 @@ import RouteMetadata from './components/layout/RouteMetadata'
 import LegacyRedirect from './components/layout/LegacyRedirect'
 import Home from './pages/Home'
 import ResourcesPage from './pages/ResourcesPage'
+import ResourceSectionPage from './pages/ResourceSectionPage'
 import GlossaryPage from './pages/GlossaryPage'
 import ToyPlayPage from './pages/ToyPlayPage'
 import GuidePage from './pages/GuidePage'
@@ -59,7 +60,11 @@ export default function App() {
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:slug" element={<ProjectDetailPage />} />
               <Route path="/resources" element={<ResourcesPage />} />
-              <Route path="/guides" element={<Navigate to="/resources#guides" replace />} />
+              <Route path="/resources/guides" element={<ResourceSectionPage section="guides" />} />
+              <Route path="/resources/tools" element={<ResourceSectionPage section="tools" />} />
+              <Route path="/resources/trails" element={<ResourceSectionPage section="trails" />} />
+              <Route path="/resources/experiments" element={<ResourceSectionPage section="experiments" />} />
+              <Route path="/guides" element={<Navigate to="/resources/guides" replace />} />
               <Route path="/guides/:slug" element={<GuidePage />} />
               <Route path="/glossary/*" element={<GlossaryPage />} />
               <Route path="/toys/:slug" element={<ToyPlayPage />} />

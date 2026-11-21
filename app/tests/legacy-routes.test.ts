@@ -3,10 +3,10 @@ import { resolveLegacyRoute } from '../src/lib/legacy-routes'
 import { BLOG_URL, getBlogPostUrl } from '../src/config/site'
 
 describe('旧路由明确映射', () => {
-  it('资源旧入口落到合并后的锚点', () => {
-    expect(resolveLegacyRoute('/nav')).toEqual({ type: 'internal', to: '/resources#tools' })
-    expect(resolveLegacyRoute('/trails')).toEqual({ type: 'internal', to: '/resources#trails' })
-    expect(resolveLegacyRoute('/toys')).toEqual({ type: 'internal', to: '/resources#experiments' })
+  it('资源旧入口落到对应的独立栏目页面', () => {
+    expect(resolveLegacyRoute('/nav')).toEqual({ type: 'internal', to: '/resources/tools' })
+    expect(resolveLegacyRoute('/trails')).toEqual({ type: 'internal', to: '/resources/trails' })
+    expect(resolveLegacyRoute('/toys')).toEqual({ type: 'internal', to: '/resources/experiments' })
   })
 
   it('博客首页和两篇运维文章跳往新博客', () => {

@@ -12,7 +12,7 @@ export default function ToyPlayPage() {
       <div className="mx-auto flex min-h-screen max-w-4xl flex-col items-center justify-center gap-5 px-6 text-center">
         <p className="font-display text-2xl font-bold text-fg">没有找到这个小实验</p>
         <Link
-          to="/resources#experiments"
+          to="/resources/experiments"
           className="rounded-full border border-oasis/40 px-5 py-2 font-mono2 text-xs tracking-[0.2em] text-oasis transition-all duration-500 hover:bg-oasis hover:text-bg"
         >
           返回小实验
@@ -27,7 +27,7 @@ export default function ToyPlayPage() {
     <div className="flex h-screen flex-col pt-16 md:pt-20">
       <div className="flex items-center justify-between gap-4 border-b border-fg/10 px-4 py-2.5 md:px-6">
         <Link
-          to="/resources#experiments"
+          to="/resources/experiments"
           className="flex min-h-11 items-center gap-2 rounded-full px-2 font-mono2 text-xs tracking-[0.2em] text-muted transition-colors duration-500 hover:text-fg"
         >
           <ArrowLeft size={14} />

@@ -5,18 +5,24 @@ import { CATEGORIES, type Category } from '../types/content'
 import { filterTools } from '../lib/filter-tools'
 import MaskReveal from '../components/motion/MaskReveal'
 
-export default function NavPage({ embedded = false }: { embedded?: boolean }) {
+export default function NavPage({
+  embedded = false,
+  headingLevel: Heading = 'h2',
+}: {
+  embedded?: boolean
+  headingLevel?: 'h1' | 'h2'
+}) {
   const [category, setCategory] = useState<Category | '全部'>('全部')
   const [query, setQuery] = useState('')
   const filtered = useMemo(() => filterTools(tools, category, query), [category, query])
 
   return (
-    <section id="tools" aria-label="AI 工具驿站" className={embedded ? 'mt-24 scroll-mt-28' : 'mx-auto max-w-6xl px-6 pb-32 pt-32 md:pt-40'}>
+    <section id="tools" aria-label="AI 工具驿站" className={embedded ? 'mt-12 scroll-mt-28' : 'mx-auto max-w-6xl px-6 pb-32 pt-32 md:pt-40'}>
       <MaskReveal>
         <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">Stations</span>
       </MaskReveal>
       <MaskReveal delay={0.12}>
-        <h2 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">AI 工具驿站</h2>
+        <Heading className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">AI 工具驿站</Heading>
       </MaskReveal>
       <MaskReveal delay={0.2}>
         <p className="mt-4 max-w-[36em] text-muted">
