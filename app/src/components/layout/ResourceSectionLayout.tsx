@@ -25,7 +25,7 @@ export default function ResourceSectionLayout({
             key={item.slug}
             to={`/resources/${item.slug}`}
             aria-current={item.slug === section ? 'page' : undefined}
-            className={`min-h-11 rounded-full px-4 py-2 font-mono2 text-xs tracking-[0.12em] transition-colors ${
+            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2 text-center font-mono2 text-xs tracking-[0.12em] transition-colors ${
               item.slug === section
                 ? 'border border-oasis bg-oasis text-bg'
                 : 'glass text-muted hover:border-oasis/50 hover:text-fg'

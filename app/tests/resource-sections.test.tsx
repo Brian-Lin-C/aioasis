@@ -22,6 +22,16 @@ describe('资源区四个独立页面', () => {
     expect(within(navigation).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('四个栏目按钮使用一致的弹性垂直水平居中布局', () => {
+    renderSection('guides')
+    const navigation = screen.getByRole('navigation', { name: '资源区导航' })
+    const links = within(navigation).getAllByRole('link')
+    expect(links).toHaveLength(4)
+    for (const link of links) {
+      expect(link).toHaveClass('inline-flex', 'items-center', 'justify-center')
+    }
+  })
+
   it('资源指南独立页保留指南列表', () => {
     renderSection('guides')
     expect(screen.getByRole('heading', { name: '资源指南', level: 1 })).toBeInTheDocument()
