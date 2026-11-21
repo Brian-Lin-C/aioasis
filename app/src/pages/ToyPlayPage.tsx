@@ -10,12 +10,12 @@ export default function ToyPlayPage() {
   if (!toy) {
     return (
       <div className="mx-auto flex min-h-screen max-w-4xl flex-col items-center justify-center gap-5 px-6 text-center">
-        <p className="font-display text-2xl font-bold text-fg">游戏厅里没这台机器</p>
+        <p className="font-display text-2xl font-bold text-fg">没有找到这个小实验</p>
         <Link
-          to="/toys"
+          to="/resources#experiments"
           className="rounded-full border border-oasis/40 px-5 py-2 font-mono2 text-xs tracking-[0.2em] text-oasis transition-all duration-500 hover:bg-oasis hover:text-bg"
         >
-          返回游戏厅
+          返回小实验
         </Link>
       </div>
     )
@@ -27,11 +27,11 @@ export default function ToyPlayPage() {
     <div className="flex h-screen flex-col pt-16 md:pt-20">
       <div className="flex items-center justify-between gap-4 border-b border-fg/10 px-4 py-2.5 md:px-6">
         <Link
-          to="/toys"
-          className="flex items-center gap-2 font-mono2 text-xs tracking-[0.2em] text-muted transition-colors duration-500 hover:text-fg"
+          to="/resources#experiments"
+          className="flex min-h-11 items-center gap-2 rounded-full px-2 font-mono2 text-xs tracking-[0.2em] text-muted transition-colors duration-500 hover:text-fg"
         >
           <ArrowLeft size={14} />
-          游戏厅
+          小实验
         </Link>
         <div className="flex min-w-0 items-baseline gap-2">
           <h1 className="truncate font-display text-sm font-semibold text-fg">{toy.name}</h1>
@@ -44,7 +44,7 @@ export default function ToyPlayPage() {
             <a
               href={toy.repo}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="hidden items-center gap-1.5 font-mono2 text-xs tracking-[0.15em] text-muted transition-colors duration-500 hover:text-sand sm:flex"
             >
               原作{toy.license ? ` · ${toy.license}` : ''}
@@ -53,7 +53,7 @@ export default function ToyPlayPage() {
           <a
             href={src}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="flex items-center gap-1.5 font-mono2 text-xs tracking-[0.15em] text-muted transition-colors duration-500 hover:text-oasis"
           >
             <ExternalLink size={13} />

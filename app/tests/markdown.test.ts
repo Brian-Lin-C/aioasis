@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseFrontmatter, computeReadingMinutes } from '../src/lib/blog'
+import { parseFrontmatter, computeReadingMinutes } from '../src/lib/markdown'
 
 describe('parseFrontmatter', () => {
   it('解析 title/date/tags/excerpt', () => {

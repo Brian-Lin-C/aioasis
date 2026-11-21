@@ -1,52 +1,44 @@
-import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { Github, Mail } from 'lucide-react'
 import MaskReveal from '../../components/motion/MaskReveal'
+import { EMAIL, GITHUB_URL } from '../../config/site'
 
 export function SectionHeading({ en, zh }: { en: string; zh: string }) {
   return (
-    <div className="mb-14 md:mb-20">
-      <MaskReveal>
-        <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">{en}</span>
-      </MaskReveal>
-      <MaskReveal delay={0.12}>
-        <h2 className="mt-3 font-display text-[clamp(1.8rem,5vw,3.2rem)] font-bold text-fg">{zh}</h2>
-      </MaskReveal>
-    </div>
+    <MaskReveal>
+      <div className="mb-12">
+        <p className="font-mono2 text-[11px] uppercase tracking-[0.35em] text-sand">{en}</p>
+        <h2 className="mt-3 font-display text-3xl font-semibold text-fg md:text-4xl">{zh}</h2>
+      </div>
+    </MaskReveal>
   )
 }
 
 export default function AboutSection() {
   return (
-    <section className="mx-auto max-w-4xl px-6 py-28 md:py-40">
-      <SectionHeading en="About" zh="关于这片绿洲" />
-      <MaskReveal delay={0.15}>
-        <p className="max-w-[30em] text-lg leading-loose text-fg/90 md:text-xl">
-          我是一名 AI 探索者，也是一个喜欢动手造的创作者。
-        </p>
-      </MaskReveal>
-      <MaskReveal delay={0.28}>
-        <p className="mt-8 max-w-[30em] leading-loose text-muted">
-          这里是我的数字营地：导航页「驿站」是我沿路标记的水源——那些真正好用的
-          AI 工具；「小径」是策展过的学习路标——帮你少走弯路的地图；
-          博客「观测」是我的行进日志——学到的、想到的、做出来的。
-          沙漠很大，但绿洲可以自己种。
-        </p>
-      </MaskReveal>
-      <MaskReveal delay={0.4}>
-        <div className="mt-12 flex gap-10 font-mono2 text-[11px] uppercase tracking-[0.3em] text-muted">
-          <span>Explorer × Creator</span>
-          <span className="text-sand">Since 2026</span>
+    <section id="about" aria-label="关于我" className="mx-auto max-w-4xl scroll-mt-24 px-4 py-24 sm:px-6 md:py-32">
+      <SectionHeading en="About" zh="关于我" />
+      <MaskReveal>
+        <div className="space-y-4 text-base leading-8 text-muted">
+          <p>硕士阶段做过 CNN-Transformer 非侵入式负荷分解研究，目前聚焦数据科学与 AI 应用。</p>
+          <p>把需求做成项目原型，关注数据建模、后端接口、前端交互与工程验证。</p>
+          <p>也写下实现过程中的取舍、证据边界和可复用经验，欢迎通过 Email 或 GitHub 交流。</p>
         </div>
-      </MaskReveal>
-      <MaskReveal delay={0.5}>
-        <Link
-          to="/about"
-          data-cursor="你好"
-          className="group mt-8 inline-flex items-center gap-2 font-mono2 text-xs uppercase tracking-[0.25em] text-oasis transition-colors duration-500 hover:text-fg"
-        >
-          认识种这片绿洲的人
-          <ArrowRight size={14} className="transition-transform duration-500 group-hover:translate-x-1" />
-        </Link>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a
+            href={`mailto:${EMAIL}`}
+            className="glass inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm text-fg transition-colors hover:border-oasis/50 hover:text-oasis"
+          >
+            <Mail aria-hidden size={17} /> {EMAIL}
+          </a>
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="glass inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm text-fg transition-colors hover:border-oasis/50 hover:text-oasis"
+          >
+            <Github aria-hidden size={17} /> GitHub
+          </a>
+        </div>
       </MaskReveal>
     </section>
   )

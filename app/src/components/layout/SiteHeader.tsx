@@ -1,26 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
-import Magnetic from '../motion/Magnetic'
 import OasisMark from '../brand/OasisMark'
 import ThemeToggle from '../motion/ThemeToggle'
-import { setScrollLocked } from '../../hooks/useLenis'
+import { BLOG_URL, SITE_NAME } from '../../config/site'
 
 const NAV = [
-  { no: '01', zh: '首页', en: 'Home', to: '/' },
-  { no: '02', zh: '作品', en: 'Work', to: '/projects' },
-  { no: '03', zh: '驿站', en: 'Stations', to: '/nav' },
-  { no: '04', zh: '小径', en: 'Trails', to: '/trails' },
-  { no: '05', zh: '观测', en: 'Writings', to: '/blog' },
-  { no: '06', zh: '词典', en: 'Lexicon', to: '/glossary' },
-  { no: '07', zh: '游戏厅', en: 'Arcade', to: '/toys' },
-  { no: '08', zh: '关于', en: 'About', to: '/about' },
+  { zh: '首页', to: '/' },
+  { zh: '项目', to: '/projects' },
+  { zh: '资源', to: '/resources' },
 ]
 
 export default function SiteHeader() {
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
@@ -30,116 +28,96 @@ export default function SiteHeader() {
   }, [])
 
   useEffect(() => {
+    if (open) closeRef.current?.focus()
+    else if (wasOpen.current) triggerRef.current?.focus()
+    wasOpen.current = open
+  }, [open])
+
+  useEffect(() => {
     if (!open) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+      if (!focusable?.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open])
 
-  // 抽屉打开时锁定底层页面滚动（含 Lenis），关闭时恢复
   useEffect(() => {
-    setScrollLocked(open)
-    return () => setScrollLocked(false)
+    if (!open) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previous }
   }, [open])
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `group relative font-mono2 text-xs uppercase tracking-[0.25em] transition-colors duration-500 ${
-      isActive ? 'text-oasis' : 'text-muted hover:text-fg'
-    }`
+    `inline-flex min-h-11 items-center rounded-full px-3 font-mono2 text-xs tracking-[0.16em] transition-colors ${isActive ? 'text-oasis' : 'text-muted hover:text-fg'}`
 
   return (
     <>
-      <header
-        className={`fixed inset-x-0 top-0 z-[80] flex items-center justify-between px-6 transition-all duration-500 md:px-10 ${
-          scrolled
-            ? 'border-b border-fg/10 bg-bg/70 py-3 backdrop-blur-xl backdrop-saturate-150'
-            : 'border-b border-transparent py-5'
-        }`}
-      >
-      <Magnetic>
-        <Link to="/" className="shrink-0 whitespace-nowrap font-mono2 text-sm tracking-[0.2em] text-fg">
-          <OasisMark className="oasis-mark mr-2" />
-          AI OASIS <span className="text-muted">· AI绿洲</span>
+      <header className={`fixed inset-x-0 top-0 z-[80] flex items-center justify-between gap-2 px-4 transition-colors sm:px-6 md:px-10 ${scrolled ? 'border-b border-fg/10 bg-bg/80 py-2 backdrop-blur-xl' : 'border-b border-transparent py-3'}`}>
+        <Link to="/" className="shrink-0 whitespace-nowrap font-mono2 text-xs tracking-[0.06em] text-fg sm:text-sm sm:tracking-[0.1em]">
+          <OasisMark className="oasis-mark mr-2" />{SITE_NAME}
         </Link>
-      </Magnetic>
-
-      <div className="flex items-center gap-4 md:gap-6">
-        <nav className="hidden items-center gap-5 xl:flex">
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} className={linkCls} end={n.to === '/'}>
-              {({ isActive }) => (
-                <>
-                  <span className="mr-2 text-sand">{n.no}</span>
-                  {n.zh}
-                  <span className="ml-2 text-[10px] tracking-[0.3em] opacity-50">{n.en}</span>
-                  <span
-                    aria-hidden
-                    className={`absolute -bottom-1.5 left-0 h-px bg-oasis transition-all duration-500 ${
-                      isActive ? 'w-full' : 'w-0 group-hover:w-full'
-                    }`}
-                  />
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-        <ThemeToggle />
-        <button
-          className="text-fg transition-transform duration-300 active:scale-90 xl:hidden"
-          onClick={() => setOpen(true)}
-          aria-label="打开菜单"
-          aria-expanded={open}
-        >
-          <Menu size={22} />
-        </button>
-      </div>
+        <div className="flex items-center gap-1 sm:gap-3">
+          <nav aria-label="主导航" className="hidden items-center gap-1 lg:flex">
+            {NAV.map((item) => (
+              <NavLink key={item.to} to={item.to} className={linkCls} end={item.to === '/'}>{item.zh}</NavLink>
+            ))}
+            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 font-mono2 text-xs tracking-[0.16em] text-muted hover:text-fg">
+              博客↗
+            </a>
+          </nav>
+          <ThemeToggle />
+          <button ref={triggerRef} type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-fg lg:hidden" onClick={() => setOpen(true)} aria-label="打开菜单" aria-expanded={open} aria-controls="mobile-menu">
+            <Menu aria-hidden size={22} />
+          </button>
+        </div>
       </header>
 
-      <AnimatePresence>
-        {open && (
+      {open && (
           <motion.div
-            data-lenis-prevent
-            className="fixed inset-0 z-[95] flex flex-col overflow-y-auto overscroll-contain bg-bg/95 backdrop-blur"
+            ref={dialogRef}
+            id="mobile-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="站点菜单"
+            className="fixed inset-0 z-[95] flex flex-col overflow-y-auto overscroll-contain bg-bg/95 px-4 backdrop-blur sm:px-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.2 }}
+            onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false) }}
           >
-            <div className="flex justify-end px-6 py-5">
-              <button onClick={() => setOpen(false)} aria-label="关闭菜单" className="text-fg">
-                <X size={24} />
+            <div className="flex justify-end py-3">
+              <button ref={closeRef} type="button" onClick={() => setOpen(false)} aria-label="关闭菜单" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-fg">
+                <X aria-hidden size={24} />
               </button>
             </div>
-            <nav className="flex flex-1 flex-col items-center justify-center gap-10">
-              {NAV.map((n, i) => (
-                <motion.div
-                  key={n.to}
-                  initial={{ y: 40, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.08 * i, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <NavLink
-                    to={n.to}
-                    end={n.to === '/'}
-                    onClick={() => setOpen(false)}
-                    className="flex flex-col items-center gap-2 font-display text-4xl text-fg"
-                  >
-                    <span>
-                      <span className="mr-3 font-mono2 text-sm text-sand">{n.no}</span>
-                      {n.zh}
-                    </span>
-                    <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-muted">
-                      {n.en}
-                    </span>
-                  </NavLink>
-                </motion.div>
+            <nav aria-label="移动导航" className="flex flex-1 flex-col items-center justify-center gap-5 py-10">
+              {NAV.map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center px-5 font-display text-3xl text-fg">
+                  {item.zh}
+                </NavLink>
               ))}
+              <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center px-5 font-display text-3xl text-fg">博客↗</a>
             </nav>
           </motion.div>
-        )}
-      </AnimatePresence>
+      )}
     </>
   )
 }

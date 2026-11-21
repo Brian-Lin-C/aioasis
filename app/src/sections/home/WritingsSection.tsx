@@ -1,47 +1,61 @@
 import { Link } from 'react-router-dom'
-import { loadPosts } from '../../lib/blog'
+import { ArrowUpRight } from 'lucide-react'
+import { getFeaturedArticles, type FeaturedArticle } from '../../data/articles'
+import { BLOG_URL } from '../../config/site'
 import { SectionHeading } from './AboutSection'
 import MaskReveal from '../../components/motion/MaskReveal'
-import Magnetic from '../../components/motion/Magnetic'
+
+function ArticleCard({ article }: { article: FeaturedArticle }) {
+  const body = (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono2 text-[11px] text-sand">
+        <time dateTime={article.date}>{article.date}</time>
+        <span aria-hidden>·</span>
+        <span>{article.category}</span>
+      </div>
+      <h3 className="mt-3 font-display text-xl font-semibold leading-snug text-fg transition-colors group-hover:text-oasis">
+        {article.title}
+      </h3>
+      <p className="mt-3 text-sm leading-7 text-muted">{article.excerpt}</p>
+      <span className="mt-5 inline-flex items-center gap-2 text-sm text-oasis">
+        {article.external ? '前往新博客阅读' : '阅读资源指南'} <ArrowUpRight aria-hidden size={15} />
+      </span>
+    </>
+  )
+  const className = 'group block h-full rounded-2xl border border-fg/10 p-6 transition-colors hover:border-oasis/40'
+
+  return (
+    <article className="h-full">
+      {article.external ? (
+        <a href={article.href} target="_blank" rel="noopener noreferrer" className={className}>{body}</a>
+      ) : (
+        <Link to={article.href} className={className}>{body}</Link>
+      )}
+    </article>
+  )
+}
 
 export default function WritingsSection() {
-  const posts = loadPosts().slice(0, 3)
   return (
-    <section className="mx-auto max-w-4xl px-6 py-28 md:py-40">
-      <SectionHeading en="Writings" zh="最新观测" />
-      <div className="divide-y divide-fg/10">
-        {posts.map((p, i) => (
-          <MaskReveal key={p.slug} delay={0.08 * i}>
-            <Link
-              to={`/blog/${p.slug}`}
-              data-cursor="阅读"
-              className="group flex flex-col gap-2 py-8 transition-colors md:flex-row md:items-baseline md:justify-between"
-            >
-              <div>
-                <h3 className="font-display text-xl font-semibold text-fg transition-colors duration-500 group-hover:text-oasis md:text-2xl">
-                  {p.title}
-                </h3>
-                <p className="mt-2 max-w-[34em] text-sm leading-relaxed text-muted">{p.excerpt}</p>
-              </div>
-              <span className="shrink-0 font-mono2 text-[11px] uppercase tracking-[0.25em] text-sand">
-                {p.date} · {p.readingMinutes} min
-              </span>
-            </Link>
+    <section id="writing" aria-label="精选文章" className="mx-auto max-w-6xl px-4 py-24 sm:px-6 md:py-32">
+      <SectionHeading en="Selected writing" zh="精选文章" />
+      <div className="grid gap-5 md:grid-cols-3">
+        {getFeaturedArticles().map((article, index) => (
+          <MaskReveal key={article.slug} delay={index * 0.06} className="h-full [&>div]:h-full">
+            <ArticleCard article={article} />
           </MaskReveal>
         ))}
       </div>
-      <MaskReveal delay={0.2}>
-        <div className="mt-12 text-center">
-          <Magnetic>
-            <Link
-              to="/blog"
-              className="inline-block rounded-full border border-fg/20 px-8 py-3 font-mono2 text-xs uppercase tracking-[0.3em] text-fg transition-colors duration-500 hover:border-oasis hover:text-oasis"
-            >
-              全部观测 →
-            </Link>
-          </Magnetic>
-        </div>
-      </MaskReveal>
+      <div className="mt-10 text-center">
+        <a
+          href={BLOG_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center rounded-full border border-fg/20 px-8 font-mono2 text-xs uppercase tracking-[0.22em] text-fg transition-colors hover:border-oasis hover:text-oasis"
+        >
+          前往新博客 ↗
+        </a>
+      </div>
     </section>
   )
 }

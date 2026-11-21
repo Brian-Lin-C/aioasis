@@ -36,19 +36,6 @@ export interface Tool {
   bestFor: string
 }
 
-export interface BlogPostMeta {
-  slug: string
-  title: string
-  date: string
-  tags: string[]
-  excerpt: string
-  readingMinutes: number
-}
-
-export interface BlogPost extends BlogPostMeta {
-  html: string
-}
-
 /* ── 绿洲小径 · Trails ───────────────────── */
 
 export type TrailLevel = '新手' | '进阶' | '硬核'
@@ -84,25 +71,6 @@ export interface Trail {
   steps: TrailStep[]
 }
 
-export type GlossaryCategory = '基础概念' | '核心技术' | 'Agent 进阶' | '行业黑话'
-
-/** 一个术语：大白话 + 一个生活类比 + 使用场景 + 策展好的追问 */export interface GlossaryTerm {
-  id: string
-  /** 中文名 */
-  term: string
-  /** 英文/缩写 */
-  en: string
-  category: GlossaryCategory
-  /** 一句大白话解释 */
-  plain: string
-  /** 一个生活类比 */
-  analogy: string
-  /** 什么时候会碰到它（场景判断，不是定义） */
-  when: string
-  /** 策展好的追问 prompt：复制后粘贴给任意 AI 深聊 */
-  ask: string
-}
-
 /* ── 绿洲游戏厅 · Arcade ────────────────── */
 
 /** 一个挂载的小游戏：静态文件收在 public/toys/<slug>/ 下，iframe 沙盒加载 */
@@ -125,17 +93,3 @@ export interface Toy {
   license?: string
 }
 
-/** 摸鱼直通车分区 */
-export type LinkSection = '单品神作' | '摸鱼定制' | '综合盒子' | '怀旧经典'
-
-/** 一条外链游戏：策展过的第三方游戏网站，点击跳转，全部纯中文且实测国内直连 */
-export interface GameLink {
-  id: string
-  name: string
-  url: string
-  /** 一句话安利 */
-  pitch: string
-  section: LinkSection
-  /** 实用标签：秒开 / 挂机 / 广告多 / 双人 等 */
-  tags: string[]
-}

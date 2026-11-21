@@ -4,10 +4,9 @@ import { Moon, Sun } from 'lucide-react'
 import { applyTheme, celestialPoint, getTheme, transitionTheme, type Theme } from '../../lib/theme'
 
 export default function ThemeToggle({ className = '' }: { className?: string }) {
-  const [theme, setTheme] = useState<Theme>('light')
+  const [theme, setTheme] = useState<Theme>(() => getTheme())
 
   useEffect(() => {
-    setTheme(getTheme())
     // 订阅全局主题事件：场景里点击太阳/月亮切换后，按钮图标与状态保持同步
     const onTheme = (e: Event) => setTheme((e as CustomEvent<Theme>).detail)
     window.addEventListener('oasis-theme', onTheme)
@@ -39,7 +38,7 @@ export default function ThemeToggle({ className = '' }: { className?: string }) 
       onClick={toggle}
       aria-label={theme === 'dark' ? '切换到日间模式' : '切换到夜间模式'}
       title={theme === 'dark' ? '日出' : '夜幕'}
-      className={`glass flex h-9 w-9 items-center justify-center rounded-full text-fg transition-all duration-500 hover:border-oasis/50 hover:text-oasis active:scale-90 ${className}`}
+      className={`glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg transition-all duration-500 hover:border-oasis/50 hover:text-oasis active:scale-90 ${className}`}
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.span

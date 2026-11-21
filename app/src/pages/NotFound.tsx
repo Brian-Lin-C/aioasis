@@ -32,7 +32,7 @@ export default function NotFound() {
       </p>
       <Link
         to="/"
-        className="mt-10 inline-block rounded-full border border-oasis/40 px-8 py-3 font-mono2 text-xs uppercase tracking-[0.3em] text-oasis transition-all duration-500 hover:bg-oasis hover:text-bg active:scale-95"
+        className="mt-10 inline-flex min-h-11 items-center rounded-full border border-oasis/40 px-8 py-3 font-mono2 text-xs uppercase tracking-[0.3em] text-oasis transition-all duration-500 hover:bg-oasis hover:text-bg active:scale-95"
       >
         回到绿洲 →
       </Link>

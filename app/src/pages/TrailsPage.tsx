@@ -9,7 +9,7 @@ import MaskReveal from '../components/motion/MaskReveal'
 const LEVEL_ICON: Record<TrailLevel, string> = { 新手: '🌱', 进阶: '🌿', 硬核: '🌳' }
 const LEVELS: Array<TrailLevel | '全部'> = ['全部', '新手', '进阶', '硬核']
 
-export default function TrailsPage() {
+export default function TrailsPage({ embedded = false }: { embedded?: boolean }) {
   const [query, setQuery] = useState('')
   const [level, setLevel] = useState<TrailLevel | '全部'>('全部')
   const [onlyCn, setOnlyCn] = useState(false)
@@ -27,26 +27,26 @@ export default function TrailsPage() {
   const toggleTrail = (id: string) => setOpenIds((m) => ({ ...m, [id]: !m[id] }))
 
   const chip = (active: boolean) =>
-    `rounded-full px-4 py-1.5 font-mono2 text-xs tracking-[0.2em] transition-colors duration-500 ${
+    `min-h-11 rounded-full px-4 py-1.5 font-mono2 text-xs tracking-[0.2em] transition-colors duration-500 ${
       active
         ? 'border border-oasis bg-oasis text-bg'
         : 'glass text-muted hover:border-oasis/50 hover:text-fg'
     }`
 
   return (
-    <div className="mx-auto max-w-4xl px-6 pb-32 pt-32 md:pt-40">
+    <section id="trails" aria-label="学习小径" className={embedded ? 'mt-24 scroll-mt-28' : 'mx-auto max-w-4xl px-6 pb-32 pt-32 md:pt-40'}>
       <MaskReveal>
         <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">Trails</span>
       </MaskReveal>
       <MaskReveal delay={0.12}>
-        <h1 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">
-          绿洲小径
-        </h1>
+        <h2 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">
+          学习小径
+        </h2>
       </MaskReveal>
       <MaskReveal delay={0.2}>
         <p className="mt-4 max-w-[32em] text-muted">
           沙漠里最好的路，是别人走过并做了记号的路。每条小径都是一串策展过的路标——官方文档优先、
-          国内直连优先，每个路标只配一句话：为什么值得去。
+          国内直连优先，每个路标只配一句话：为什么值得去。最后审核：2026-11-20；第三方内容与访问限制以目标站点为准。
         </p>
       </MaskReveal>
 
@@ -64,8 +64,9 @@ export default function TrailsPage() {
             国内直连
           </button>
         </div>
-        <label className="glass flex items-center gap-2 rounded-full px-4 py-2 transition-colors duration-500 focus-within:border-oasis/50 lg:w-64">
-          <Search size={16} className="shrink-0 text-muted" />
+        <label className="glass flex min-h-11 items-center gap-2 rounded-full px-4 py-2 transition-colors duration-500 focus-within:border-oasis/50 lg:w-64">
+          <span className="sr-only">搜索路标</span>
+          <Search aria-hidden size={16} className="shrink-0 text-muted" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -160,7 +161,7 @@ export default function TrailsPage() {
                   <a
                     href={step.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className={`glass glass-hover group flex flex-col gap-4 rounded-2xl p-5 transition-opacity duration-500 md:flex-row md:items-center md:justify-between md:p-6 ${
                       done ? 'opacity-55 hover:opacity-90' : ''
                     }`}
@@ -177,7 +178,7 @@ export default function TrailsPage() {
                           aria-pressed={done}
                           aria-label={done ? `取消打卡：${step.title}` : `打卡：${step.title}`}
                           title={done ? '已走过，点击取消' : '标记为已走过'}
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all duration-500 active:scale-90 ${
+                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-all duration-500 active:scale-90 ${
                             done
                               ? 'border-oasis bg-oasis text-bg'
                               : 'border-fg/25 text-transparent hover:border-oasis/60 hover:text-oasis/40'
@@ -258,7 +259,7 @@ export default function TrailsPage() {
           <a
             href="https://github.com/Brian-Lin-C/aioasis/issues/new?title=%E8%8D%90%E9%93%BE%E6%8E%A5%EF%BC%9A"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="text-oasis underline decoration-oasis/30 underline-offset-4 transition-colors duration-500 hover:decoration-oasis"
           >
             告诉我，一起插路标
@@ -266,6 +267,6 @@ export default function TrailsPage() {
           。
         </p>
       </MaskReveal>
-    </div>
+    </section>
   )
 }

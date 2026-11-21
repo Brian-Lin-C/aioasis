@@ -5,22 +5,22 @@ import { CATEGORIES, type Category } from '../types/content'
 import { filterTools } from '../lib/filter-tools'
 import MaskReveal from '../components/motion/MaskReveal'
 
-export default function NavPage() {
+export default function NavPage({ embedded = false }: { embedded?: boolean }) {
   const [category, setCategory] = useState<Category | '全部'>('全部')
   const [query, setQuery] = useState('')
   const filtered = useMemo(() => filterTools(tools, category, query), [category, query])
 
   return (
-    <div className="mx-auto max-w-6xl px-6 pb-32 pt-32 md:pt-40">
+    <section id="tools" aria-label="AI 工具驿站" className={embedded ? 'mt-24 scroll-mt-28' : 'mx-auto max-w-6xl px-6 pb-32 pt-32 md:pt-40'}>
       <MaskReveal>
         <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">Stations</span>
       </MaskReveal>
       <MaskReveal delay={0.12}>
-        <h1 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">绿洲驿站</h1>
+        <h2 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">AI 工具驿站</h2>
       </MaskReveal>
       <MaskReveal delay={0.2}>
-        <p className="mt-4 max-w-[30em] text-muted">
-          沿路标记的水源——{tools.length} 个真正好用的 AI 工具，持续更新。
+        <p className="mt-4 max-w-[36em] text-muted">
+          沿路标记的水源——{tools.length} 个策展过的 AI 工具。最后审核：2026-11-20；价格、可用性与直连状态可能变化，请以官方页面为准。
         </p>
       </MaskReveal>
 
@@ -30,7 +30,7 @@ export default function NavPage() {
             <button
               key={c}
               onClick={() => setCategory(c)}
-              className={`rounded-full px-4 py-1.5 font-mono2 text-xs tracking-[0.2em] transition-colors duration-500 ${
+              className={`min-h-11 rounded-full px-4 py-1.5 font-mono2 text-xs tracking-[0.2em] transition-colors duration-500 ${
                 category === c
                   ? 'border border-oasis bg-oasis text-bg'
                   : 'glass text-muted hover:border-oasis/50 hover:text-fg'
@@ -40,8 +40,9 @@ export default function NavPage() {
             </button>
           ))}
         </div>
-        <label className="glass flex items-center gap-2 rounded-full px-4 py-2 transition-colors duration-500 focus-within:border-oasis/50 md:w-64">
-          <Search size={16} className="shrink-0 text-muted" />
+        <label className="glass flex min-h-11 items-center gap-2 rounded-full px-4 py-2 transition-colors duration-500 focus-within:border-oasis/50 md:w-64">
+          <span className="sr-only">搜索工具</span>
+          <Search aria-hidden size={16} className="shrink-0 text-muted" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -57,7 +58,7 @@ export default function NavPage() {
             key={t.id}
             href={t.url}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             data-cursor="进入"
             className="glass glass-hover group flex h-full flex-col justify-between gap-8 rounded-2xl p-6"
           >
@@ -102,6 +103,6 @@ export default function NavPage() {
           这片沙漠暂时没有水源，换个关键词试试。
         </p>
       )}
-    </div>
+    </section>
   )
 }

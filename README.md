@@ -1,47 +1,48 @@
-# AI绿洲 · AI OASIS
+# 过拟合的炸鱼薯条
 
-> 在数字沙漠里，种一片自己的绿洲。
+> 个人主页、项目证据与资源索引。博客正文由独立的 Astro 站点维护。
 
-**🌐 线上地址：[aioasis.top](https://aioasis.top)**
+**主站：[aioasis.top](https://aioasis.top)**  
+**博客：[blog.aioasis.top](https://blog.aioasis.top)**
 
-个人品牌主页 × AI 工具导航 × 中文内容策展。为国内的 AI 爱好者、学习者和开发者而建。
+## 页面结构
 
-## ✨ 有什么
+- **首页**：个人介绍、精选项目、精选文章、关于与 AI 绿洲资源入口。
+- **项目**：内容管线、运维原型与硕士毕业设计，展示 TL;DR、实现、取舍和证据边界。
+- **资源**：合并原驿站、小径、指南与小实验；AI 绿洲只作为资源区。
+- **博客**：链接到独立的 Astro 博客；主站只保存精选文章摘要与链接，不重复维护正文。
 
-- **首页 Home** — 沙漠绿洲动态场景：沙丘入场波浪、日夜双主题（默认白天）、太阳/月亮按真实时间东升西落、晨昏暖色、金色流星彩蛋（点它有惊喜）
-- **精选项目 Work** — 内容管线、维保原型与硕士毕业设计，展示实现、取舍和证据边界
-- **绿洲驿站 Stations** — 策展的 AI 工具导航：对话、绘画、视频、编程、智能体等分类，国产主流工具优先
-- **绿洲小径 Trails** — 分阶段的学习路线策展（AI 扫盲 / PostgreSQL / Agent 开发就业 / 雅思自学），每个路标都经过真实性与国内直连核查，官方文档优先
-- **观测站 Writings** — 中文为主的博客手记
+词典已下架。资源区保留的外部链接不代表本轮已重新逐项审核其时效、内容或许可证。
 
-## 🛠 技术栈
+## 技术栈
 
-- **前端**：React 19 + TypeScript + Vite + Tailwind CSS + shadcn/ui
-- **动效**：Canvas 手绘场景 + CSS transitions，无重型动画库
-- **测试**：Vitest（47 个用例，含项目内容边界与策展数据原则校验）
-- **部署**：Vercel（push 自动部署），安全响应头（CSP / HSTS / X-Frame-Options）
+- React 19 + TypeScript + Vite + Tailwind CSS + shadcn/ui
+- HashRouter 与静态部署，Vercel Root Directory 为 `app`
+- Vitest：21 个测试文件、60 个用例
+- 独立博客：Astro 静态站点，源码位于私有 `aioasis-blog` 仓库
 
-## 📁 结构
-
-```
-app/            # 网站全部代码（Vercel Root Directory）
-  src/data/     # 策展数据：工具导航、小径路标
-  src/sections/ # 首页各区块（含 Canvas 绿洲场景）
-  src/pages/    # 驿站 / 小径 / 博客页面
-  tests/        # Vitest 测试
-brand/          # 品牌资产（Logo SVG 等）
-```
-
-## 🚀 本地运行
+## 本地运行
 
 ```bash
 cd app
 npm install
-npm run dev    # 开发
-npm test       # 测试（npx vitest run）
-npm run build  # 构建
+npm run dev
+npm test
+npm run build
 ```
 
----
+主站集中配置位于 `app/src/config/site.ts`。正式环境默认使用：
 
-*Designed & built with Kimi.*
+```text
+VITE_BLOG_URL=https://blog.aioasis.top
+VITE_BLOG_RSS_URL=https://blog.aioasis.top/rss.xml
+VITE_NOINDEX=false
+```
+
+本地跨站联调可以覆盖上述变量；不要把本地地址或预览 `noindex` 配置发布到生产环境。
+
+## 内容边界
+
+- 公开邮箱与 GitHub，不公开手机号、完整简历 PDF 或求职状态。
+- 项目按真实原型、短期测试和证据边界描述，不声称未发生的正式上线或业务成效。
+- 修改精选文章时，同步核对博客 slug 和日期；跨站验证脚本会检查一致性。

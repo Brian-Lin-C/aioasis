@@ -10,6 +10,7 @@ export interface Project {
   period: string
   status: string
   summary: string
+  tldr: string
   tech: string[]
   highlights: string[]
   decisions: { title: string; body: string }[]
@@ -25,6 +26,7 @@ export const projects: Project[] = [
     period: '2026.06—2026.07',
     status: '2026.06—2026.07 · 短期测试，已归档',
     summary: '个人短期测试项目：自动生成写作任务与审核信息，选题、终审和发布仍由人确认。',
+    tldr: '一条已归档的半自动内容管线：自动整理任务和审核信息，人始终负责选题、终审与发布。',
     tech: ['Python', 'Hermes Agent', 'FAL', 'JSON / JSONL', 'Cron'],
     highlights: [
       '完成多信源采集、去重、规则过滤，并生成供 Hermes Agent 使用的写作清单。',
@@ -48,11 +50,12 @@ export const projects: Project[] = [
   },
   {
     slug: 'puri-ai-ops',
-    title: '医院设备维保管理系统原型',
+    title: '医院设备运维管理系统原型',
     subtitle: '从巡检、报修到设施台账，练习把业务流程拆成可实现、可测试的模块',
     period: '2026.07—2026.10',
     status: '个人全栈原型 · 未获公司正式采用',
     summary: '在 Agent 辅助下完成需求梳理、原型实现与调试，重点练习数据模型、异步 API、权限与通知可靠性。',
+    tldr: 'Agent 辅助完成的个人全栈原型，用轻量 PostgreSQL 方案串起巡检、报修、权限与通知；未获公司正式采用。',
     tech: ['FastAPI', 'PostgreSQL 15', 'SQLAlchemy 异步 ORM', 'Vue3 企业微信 H5', 'Docker Compose'],
     highlights: [
       '围绕巡检、报修、设施台账等场景设计数据模型、异步 API 与数据库迁移。',
@@ -81,6 +84,7 @@ export const projects: Project[] = [
     period: '2025.04—2025.09',
     status: '硕士毕业设计 · 现存版本与论文待对齐',
     summary: '围绕 UK-DALE Building 1 设计三路 1D CNN 与 Transformer 的多任务模型，整理论文、代码与结果之间的证据链。',
+    tldr: '硕士毕业设计的多任务负荷分解方案；重点呈现研究设计与版本复核，不把论文指标冒充现存代码的复现结果。',
     tech: ['Python', 'PyTorch', 'CNN', 'Transformer', 'UK-DALE'],
     highlights: [
       '围绕六秒级功率序列设计五电器功率 / 状态双头模型，形成数据预处理、窗口划分、训练配置与基线比较的论文方案。',
