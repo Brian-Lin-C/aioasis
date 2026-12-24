@@ -1,6 +1,5 @@
 export const SITE_NAME = '过拟合的炸鱼薯条'
 export const SITE_URL = 'https://aioasis.top'
-export const EMAIL = 'lincheng0206@foxmail.com'
 export const GITHUB_URL = 'https://github.com/Brian-Lin-C'
 
 const configuredBlogUrl = import.meta.env.VITE_BLOG_URL?.trim() || 'https://blog.aioasis.top'
