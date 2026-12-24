@@ -141,11 +141,26 @@
     return clamp(85 - 20 * (S.flags.dodges || 0) + 5 * (S.arts.shenshi - 1), 20, 90);
   }
 
-  /* ---------------- 天机（修仙历 · 每 8 小时轮换） ---------------- */
-  function weatherWindow() { return Math.floor(Date.now() / (8 * 3600 * 1000)); }
+  /* ---------------- 天机（修仙历 · 每 12 分钟轮换，突破境界立即易天） ---------------- */
+  var WEATHER_PERIOD = 12 * 60 * 1000;
+  function weatherWindow() { return Math.floor(Date.now() / WEATHER_PERIOD) + (S.flags.weatherShift || 0); }
+  function weatherNextInSec() {
+    var t = Date.now();
+    return Math.max(1, Math.ceil(((Math.floor(t / WEATHER_PERIOD) + 1) * WEATHER_PERIOD - t) / 1000));
+  }
   function currentWeather() {
     var w = weatherWindow();
-    return DATA.WEATHERS[(w * 7 + 3) % DATA.WEATHERS.length];
+    return DATA.WEATHERS[Math.abs(w * 7 + 3) % DATA.WEATHERS.length];
+  }
+  function foodTrait(foodName) {
+    var list = DATA.FOOD_TRAITS || [];
+    for (var i = 0; i < list.length; i++) {
+      var keys = list[i].keys;
+      for (var j = 0; j < keys.length; j++) {
+        if (foodName.indexOf(keys[j]) >= 0) return list[i];
+      }
+    }
+    return null;
   }
   function routeDef(id) {
     return DATA.ROUTES.find(function (r) { return r.id === id; });
@@ -156,6 +171,7 @@
     var evtMul = route.event * (m.event || 1);
     // 铁牛护航：结识后魔修峡谷事件密度 -30%
     if (route.id === 'canyon' && relOf('biao').trust >= 1) evtMul *= 0.7;
+    if (route.id === 'canyon' && relOf('demon').trust >= 10) evtMul *= 0.5;
     var timeMulR = route.time * (m.time || 1);
     // 天涯信使流：全路线耗时 -8%
     if (hasBuild('天涯信使流')) timeMulR *= 0.92;
@@ -248,9 +264,9 @@
     var rw = [];
     if (g.reward.stones) rw.push(g.reward.stones + ' 灵石');
     if (g.reward.merit) rw.push(g.reward.merit + ' 功德');
-    return '<div class="order special"><div class="o-head"><span class="o-name">🎓 新手引导 (' + (guideStep() + 1) + '/' + DATA.GUIDES.length + ') · ' + g.name + '</span>' +
+    return '<div class="order special guide-order"><span class="o-seal">引</span><div class="o-head"><span class="o-name">新手引导 (' + (guideStep() + 1) + '/' + DATA.GUIDES.length + ') · ' + g.name + '</span>' +
       '<span class="o-area">奖励 ' + rw.join(' + ') + '</span></div>' +
-      '<div class="o-body small">' + g.desc + '<br><span class="muted">💡 ' + g.hint + '</span></div></div>';
+      '<div class="o-body small">' + g.desc + '</div><div class="o-note">' + g.hint + '</div></div>';
   }
   function showWelcome() {
     var choices = DATA.DIFFICULTIES.map(function (d) {
@@ -481,6 +497,11 @@
     }
 
     var pay = rnd(area.payMin, area.payMax) * (sp ? sp.payMul : 1);
+    var demonFavor = false;
+    if (!sp && areaIdx === 4 && relOf('demon').trust >= 3 && Math.random() < 0.25) {
+      demonFavor = true;
+      pay *= 1.5;
+    }
     var limit = Math.ceil((10 + area.dist * 10) * (1.15 + Math.random() * 0.4) * difficulty().limitMul * (sp ? sp.timeMul : 1));
 
     var rg = regulars()[customer];
@@ -500,10 +521,10 @@
       area: areaIdx,
       pay: Math.round(pay),
       limit: limit,
-      special: sp ? sp.id : null,
+      special: sp ? sp.id : (demonFavor ? 'demonfavor' : null),
       npc: npcId,
       regular: isRegular,
-      note: sp ? sp.note : (swordRush ? '🗡️ 剑修急单：报酬 ×1.8，时限更紧，师兄等着练剑前用膳。' : npcId ? '🤝 招牌人物的单：好评可提升你们的关系。' : isRegular ? '❤️ 熟客单：报酬 +30%，送达必有小费。' : null),
+      note: sp ? sp.note : demonFavor ? '魔尊赏脸单：魔宫点名让你跑这一趟，报酬 ×1.5。' : (swordRush ? '🗡️ 剑修急单：报酬 ×1.8，时限更紧，师兄等着练剑前用膳。' : npcId ? '🤝 招牌人物的单：好评可提升你们的关系。' : isRegular ? '❤️ 熟客单：报酬 +30%，送达必有小费。' : null),
     };
   }
 
@@ -563,6 +584,13 @@
     var route = routeDef(routeId) || DATA.ROUTES[0];
     var st = routeStats(route);
     order.pay = Math.max(1, Math.round(order.pay * st.pay));
+    var ft = foodTrait(order.food);
+    if (ft) {
+      if (ft.id === 'soup' && route.id === 'road') order.pay = Math.round(order.pay * 1.08);
+      if (ft.id === 'spicy' && order.area >= 3) order.pay = Math.round(order.pay * 1.12);
+    }
+    var biaoOn = (S.flags.biaoEscort || 0) > 0;
+    if (biaoOn) S.flags.biaoEscort--;
 
     var expect = baseTime(order) * st.time / speed();
     var baseEvt = order.area <= 1 ? rnd(0, 1) : order.area <= 2 ? rnd(1, 2) : rnd(1, 3);
@@ -595,6 +623,8 @@
       yufengUntil: 0,
       shield: false,
       stealth: false,
+      biaoEscort: biaoOn,
+      foresight: false,
     };
     S.meditating = false;
     bumpPersonality(route.pers, 1);
@@ -611,6 +641,7 @@
     log('📦 接单：给' + order.customer + '送「' + order.food + '」（' + DATA.AREAS[order.area].name + ' · ' + route.name + '，时限 ' + order.limit + 's）', 'l-evt');
     if (safeMode) log('🛡️ 平安符生效：本单餐品零损耗。', 'l-good');
     if (pill) log('💊 回春丹的温气护住餐箱：本单餐损减半（存 ' + (S.flags.pillBuff || 0) + ' 枚）。', 'l-good');
+    if (biaoOn) log('铁牛大哥按刀随行：本单寻常劫道凶险一概由他挡下！', 'l-gold');
     refillOrders();
     render();
   }
@@ -642,17 +673,36 @@
   }
 
   /* ---------------- 事件摇号（多结果 · 属性偏移） ---------------- */
-  function rollOutcome(ch, ctx) {
-    var outs = ch.outs;
+  function calcOutWeights(outs) {
     var luckF = 0.7 + S.luck / 100;              // 气运 50 → 1.2；100 → 1.7；0 → 0.7
     var badF = 1.3 - S.luck / 150;               // 气运 50 → 0.97；100 → 0.63；0 → 1.3
     var ji2 = S.arts.shenshi >= 2 ? 1.25 : 1;    // 灵眸 2 级：逢凶化吉
-    var ws = outs.map(function (o) {
+    return outs.map(function (o) {
       var w = o.w;
       if (o.good) w *= luckF * ji2;
       if (o.bad) w *= badF / ji2;
       return w;
     });
+  }
+  function oddsTag(ch, revealLv) {
+    if (!ch.outs || !ch.outs.length) return '';
+    var ws = calcOutWeights(ch.outs);
+    var total = ws.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var g = 0, b = 0;
+    ch.outs.forEach(function (o, i) { if (o.good) g += ws[i]; else if (o.bad) b += ws[i]; });
+    var gp = Math.round(g / total * 100), bp = Math.round(b / total * 100);
+    var mp = Math.max(0, 100 - gp - bp);
+    if (revealLv >= 3) return '吉' + gp + '% · 平' + mp + '% · 凶' + bp + '%';
+    if (revealLv === 1) return '把握 ' + (100 - bp) + '%';
+    if (bp < 20) return '较稳';
+    if (bp < 35) return '有险';
+    if (bp < 50) return '凶险';
+    return '大凶';
+  }
+
+  function rollOutcome(ch, ctx) {
+    var outs = ch.outs;
+    var ws = calcOutWeights(outs);
     var sum = ws.reduce(function (a, b) { return a + b; }, 0);
     var r = Math.random() * sum, out = outs[outs.length - 1];
     for (var i = 0; i < outs.length; i++) {
@@ -689,6 +739,10 @@
       return e.w * (recent.indexOf(e.id) >= 0 ? 0.15 : 1) * persFactor(e);
     }
     var pool = DATA.EVENTS.filter(function (e) {
+      if (d.biaoEscort && !e.flag && e.tags && e.tags.indexOf('danger') >= 0) return false;
+      return e.areas.indexOf(d.order.area) >= 0 && (!e.cond || e.cond(ctx));
+    });
+    if (!pool.length) pool = DATA.EVENTS.filter(function (e) {
       return e.areas.indexOf(d.order.area) >= 0 && (!e.cond || e.cond(ctx));
     });
     // 事件冷却：最近 4 个出现过的事件降权，避免连续重复
@@ -729,11 +783,14 @@
     // 劫修报恩后，铁牛加入人脉（魔修峡谷护航）
     if (evt.id === 'robberReturn') gainTrust('biao', 1);
 
+    var hadForesight = d.foresight;
+    if (hadForesight) d.foresight = false;
+    var revealLv = (hadForesight || S.arts.shenshi >= 3) ? 3 : (S.arts.shenshi >= 1 ? 1 : 0);
     var choices = evt.choices
       .filter(function (ch) { return !ch.cond || ch.cond(ctx); })
       .map(function (ch) {
         return {
-          t: ch.t, hint: ch.hint,
+          t: ch.t, hint: ch.hint, tag: oddsTag(ch, revealLv),
           run: function () {
             countDecision();
             if (ch.pers) bumpPersonality(ch.pers, 1);
@@ -774,15 +831,15 @@
 
     // 情报揭示：灵眸 1 级起可见事件内幕（灵眸 3 级或气运 70+ 看得更透）
     var evtText = evt.text;
-    if (evt.intel && S.arts.shenshi >= 1) {
-      var clearView = S.arts.shenshi >= 3 || S.luck >= 70;
+    if (evt.intel && (S.arts.shenshi >= 1 || hadForesight)) {
+      var clearView = S.arts.shenshi >= 3 || S.luck >= 70 || hadForesight;
       evtText += '\n\n👁️ ' + (clearView ? '灵眸观察：' + evt.intel : '灵眸微光一闪，你隐约觉得此事另有玄机……（灵眸 3 级或气运 70 可看清）');
     }
     if (!S.flags.tipEvent) {
       S.flags.tipEvent = 1;
       evtText = '【第一次遇到变故】你的抉择会影响餐品完整度与耗时，进而决定星级评价；选项下的灰字是后果提示。修炼「灵眸」后还能看破事件内幕。\n\n' + evtText;
     }
-    openModal('⚠️ ' + evt.title, evtText, choices);
+    openModal(evt.title, evtText, choices, { seal: '险' });
     log('⚠️ 途中变故：' + evt.title, 'l-evt');
   }
 
@@ -799,7 +856,8 @@
     else if (ig >= 55) stars = 3;
     else if (ig >= 40) stars = 2;
     else stars = 1;
-    if (late) stars = Math.min(stars, 3);
+    var ft0 = foodTrait(o.food);
+    if (late) stars = Math.min(stars, (ft0 && ft0.id === 'cold') ? 2 : 3);
 
     var good = stars >= 4 && !late;
     var bad = stars <= 2 || late;
@@ -960,6 +1018,7 @@
       log('🎉 境界突破！你已是「' + levelTitle() + '」！', 'l-gold');
       toast('境界突破 · ' + levelTitle());
       S.flags.lastLevel = lvNow;
+      S.flags.weatherShift = (S.flags.weatherShift || 0) + 1;
     }
 
     checkAchievements();
@@ -1194,6 +1253,15 @@
     log('🗺️ 购得「' + dsp.name + '」！小弟们现在能送「' + DATA.AREAS[dsp.area].name + '」的单了。', 'l-gold');
     save(); render();
   }
+  function buyBiaoEscort() {
+    if (relOf('biao').trust < 1) { toast('尚未结识铁牛'); return; }
+    if ((S.flags.biaoEscort || 0) >= 3) { toast('押运符最多囤 3 张'); return; }
+    if (S.stones < 30) { toast('灵石不足（需 30 灵石）'); return; }
+    S.stones -= 30;
+    S.flags.biaoEscort = (S.flags.biaoEscort || 0) + 1;
+    log('购得铁牛押运符一张：下一趟寻常劫道凶险，铁牛替你摆平！', 'l-gold');
+    save(); render();
+  }
   function buyTalent(id) {
     var def = DATA.TALENTS.find(function (x) { return x.id === id; });
     var cur = tLv(id);
@@ -1277,16 +1345,28 @@
       mt.appendChild(inp);
       setTimeout(function () { inp.focus(); }, 60);
     }
+    var sealEl = $('#modalSeal');
+    if (sealEl) {
+      var stxt = (opts && opts.seal) || '闻';
+      if (title.indexOf('渡劫') >= 0 || title.indexOf('天谴') >= 0) stxt = '劫';
+      else if (title.indexOf('结局') >= 0) stxt = '终';
+      else if (title.indexOf('试炼') >= 0) stxt = '试';
+      else if (title.indexOf('择路') >= 0) stxt = '路';
+      else if (title.indexOf('暗中') >= 0) stxt = '隐';
+      sealEl.textContent = stxt;
+    }
+    var keys = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
     var box = $('#modalChoices');
     box.innerHTML = '';
-    choices.forEach(function (ch) {
+    choices.forEach(function (ch, idx) {
       var b = document.createElement('button');
-      b.className = 'btn';
-      if (ch.hint) {
-        b.innerHTML = esc(ch.t) + '<span class="hint">' + esc(ch.hint) + '</span>';
-      } else {
-        b.textContent = ch.t;
-      }
+      b.className = 'btn modal-choice';
+      var inner = '<span class="choice-key">' + (idx < keys.length ? keys[idx] : (idx + 1)) + '</span><span class="choice-body">' +
+        '<span class="choice-title">' + esc(ch.t) + '</span>';
+      if (ch.tag) inner += '<span class="odds-pill">' + esc(ch.tag) + '</span>';
+      if (ch.hint) inner += '<span class="hint">' + esc(ch.hint) + '</span>';
+      inner += '</span>';
+      b.innerHTML = inner;
       b.addEventListener('click', ch.run);
       box.appendChild(b);
     });
@@ -1391,9 +1471,9 @@
 
   function buffLine() {
     var parts = [];
-    if (Date.now() < S.buffs.speedUntil) parts.push('⚡神速中（速度×2，剩 ' + Math.ceil((S.buffs.speedUntil - Date.now()) / 1000) + 's）');
-    if (S.buffs.safeNext > 0) parts.push('🛡️平安符（下一单零损耗）');
-    if ((S.flags.wrathShield || 0) > 0) parts.push('🌀天道庇护 ×' + S.flags.wrathShield);
+    if (Date.now() < S.buffs.speedUntil) parts.push('神速 · 速度×2（剩 ' + Math.ceil((S.buffs.speedUntil - Date.now()) / 1000) + 's）');
+    if (S.buffs.safeNext > 0) parts.push('平安符 · 下一单零损耗');
+    if ((S.flags.wrathShield || 0) > 0) parts.push('天道庇护 ×' + S.flags.wrathShield);
     return parts.length ? '<div class="small buff-line center">' + parts.join(' · ') + '</div>' : '';
   }
   function renderBuffs() {
@@ -1406,10 +1486,15 @@
 
   /* ---------------- 配送神通 ---------------- */
   var lastSkillsHtml = null;
+  function availableSkills() {
+    return DATA.SKILLS.filter(function (sk) {
+      return !sk.npc || relOf(sk.npc).trust >= (sk.npcTrust || 0);
+    });
+  }
   function castSkill(id) {
     var d = delivery;
     if (!d) return;
-    var sk = DATA.SKILLS.find(function (x) { return x.id === id; });
+    var sk = availableSkills().find(function (x) { return x.id === id; });
     if (!sk) return;
     var now = Date.now();
     var cost = skillCost(sk);
@@ -1428,6 +1513,16 @@
     } else if (id === 'dunying') {
       d.stealth = true;
       log('🫥 遁影诀！你身形淡去——下一个变故将被暗中观察。', 'l-good');
+    } else if (id === 'suodi') {
+      d.start -= d.expect * 0.18 * 1000;
+      d.integrity = clamp(d.integrity - 4, 0, 100);
+      log('缩地符燃尽，你一步跨出十丈远！行程推进 18%，餐品颠簸 -4%。', 'l-good');
+    } else if (id === 'shenji') {
+      d.foresight = true;
+      log('神机诀起卦！卦象清明——本单下一次途中变故你将洞若观火。', 'l-gold');
+    } else if (id === 'jianxian') {
+      d.start -= d.expect * 0.35 * 1000;
+      log('一道剑光撕裂云海！沈孤鸿御剑开路，提着你直飞出 35% 的路程，餐汤一滴未洒。', 'l-gold');
     }
     renderSkills(true);
   }
@@ -1439,18 +1534,20 @@
       return;
     }
     var d = delivery, now = Date.now();
-    var html = '<div class="mana-row">🌀 灵力 <b>' + Math.floor(d.mana) + '</b>/100</div>';
-    DATA.SKILLS.forEach(function (sk) {
+    var html = '<div class="mana-row">灵力 <b>' + Math.floor(d.mana) + '</b>/100</div>';
+    availableSkills().forEach(function (sk) {
       var cost = skillCost(sk);
       var cdLeft = d.cds[sk.id] ? Math.ceil((d.cds[sk.id] - now) / 1000) : 0;
       var active = (sk.id === 'yufeng' && now < d.yufengUntil) ||
                    (sk.id === 'zhenshi' && d.shield) ||
-                   (sk.id === 'dunying' && d.stealth);
+                   (sk.id === 'dunying' && d.stealth) ||
+                   (sk.id === 'shenji' && d.foresight);
       var dis = d.mana < cost || cdLeft > 0 || !!active;
       html += '<button class="skill-btn' + (active ? ' active' : '') + '" data-skill="' + sk.id + '"' +
         (dis ? ' disabled' : '') + ' title="' + esc(sk.desc) + '">' +
-        sk.ico + ' ' + sk.name +
-        (active ? '·生效中' : cdLeft > 0 ? '（' + cdLeft + 's）' : '<span class="mana-cost">' + cost + '</span>') +
+        '<span class="sk-ico">' + sk.ico + '</span><span>' + sk.name +
+        (active ? ' · 生效中' : cdLeft > 0 ? '（' + cdLeft + 's）' : '') +
+        '</span>' + (!active && cdLeft <= 0 ? '<span class="mana-cost">' + cost + '</span>' : '') +
         '</button>';
     });
     if (force || html !== lastSkillsHtml) {
@@ -1462,13 +1559,13 @@
 
   function questHtml() {
     ensureQuests();
-    var html = '<div class="order quest"><div class="o-head"><span class="o-name">📜 门派悬赏</span>' +
+    var html = '<div class="order quest"><div class="o-head"><span class="o-name">门派悬赏</span>' +
       '<span class="o-area">全清奖 50 灵石 · 自动刷新</span></div>';
     S.quests.forEach(function (q) {
       var d = questDef(q.id);
       if (!d) return;
       var done = q.prog >= d.target;
-      html += '<div class="q-row' + (done ? ' done' : '') + '"><span>' + (done ? '✅' : '▫️') + ' ' + esc(d.name) + '：' + esc(d.desc) + '</span>' +
+      html += '<div class="q-row' + (done ? ' done' : '') + '"><span><i class="q-mark">' + (done ? '毕' : '') + '</i>' + esc(d.name) + ' · ' + esc(d.desc) + '</span>' +
         '<span class="q-prog">' + Math.min(q.prog, d.target) + '/' + d.target + '</span></div>';
     });
     return html + '</div>';
@@ -1478,42 +1575,50 @@
     var pane = $('#pane-orders');
     if (delivery) {
       pane.innerHTML =
-        '<div class="order"><div class="o-body center">🛵 配送进行中……留意途中变故。</div></div>';
+        '<div class="paper-note center">餐箱已在途中，留意上方行程与餐品条。途中若有变故，会传音至你耳畔。</div>';
       return;
     }
     var html = '';
     var rate = goodRate();
     if ((S.flags.demonCount || 0) >= 3 && S.endings.indexOf('demon') < 0) {
-      html += '<div class="order special"><div class="o-body">🌙 魔尊给你留了言：「今夜，再来一趟。本尊有话对你说。」</div></div>';
+      html += '<div class="paper-note demon-note"><b>魔尊口信</b>：今夜，再来一趟。本尊有话对你说。</div>';
     }
-    html += questHtml();
     var cw = currentWeather();
-    html = '<div class="order weather"><div class="o-head"><span class="o-name">🌌 天机：' + cw.ico + ' ' + cw.name + '</span>' +
-      '<span class="o-area">8 小时一换</span></div><div class="o-body small">' + cw.desc + '</div></div>' + html;
-    html = guideHtml() + html;
+    var wMin = Math.ceil(weatherNextInSec() / 60);
+    html += '<div class="weather-strip"><span class="w-seal">' + cw.ico + '</span><div class="w-body">' +
+      '<div class="w-head"><b>' + cw.name + '</b><span>下次轮换约 ' + wMin + ' 分钟后 · 突破境界即刻易天</span></div>' +
+      '<div class="w-desc">' + cw.desc + '</div></div></div>';
+    html += guideHtml() + questHtml();
     orders.forEach(function (o) {
       var est = Math.ceil(baseTime(o) / speed());
       var risky = est > o.limit;
-      html += '<div class="order' + (o.trial ? ' trial' : o.special ? ' special' : '') + '">' +
-        '<div class="o-head"><span class="o-name">' + (o.trial ? '⚔️ ' : o.regular ? '❤️ ' : '') + esc(o.customer) + '</span>' +
-        '<span class="o-area">📍 ' + DATA.AREAS[o.area].name + '</span></div>' +
-        '<div class="o-body">🍜 ' + esc(o.food) + (o.note ? '<br><span class="muted small">' + esc(o.note) + '</span>' : '') + '</div>' +
-        '<div class="o-meta"><span>报酬 <b class="o-pay">' + o.pay + ' 灵石</b></span>' +
-        '<span>时限 <b>' + o.limit + 's</b></span>' +
-        '<span>预计 <b' + (risky ? ' class="red"' : '') + '>' + est + 's</b></span></div>' +
-        '<button class="btn primary" data-accept="' + o.id + '">' + (o.trial ? '迎接试炼' : '接单出发') + '</button></div>';
+      var ft = foodTrait(o.food);
+      var sealTxt = o.trial ? '试' : o.special === 'demon' ? '魔' : o.special === 'rush' ? '急' : o.special === 'bigshot' ? '约' : o.special === 'demonfavor' ? '赏' : o.regular ? '熟' : o.npc ? '友' : '';
+      var sealHtml = sealTxt ? '<span class="o-seal">' + sealTxt + '</span>' : '';
+      var tagHtml = ft ? '<span class="food-tag" title="' + esc(ft.name + '：' + ft.desc) + '">' + ft.tag + ' · ' + ft.name + '</span>' : '';
+      html += '<article class="order' + (o.trial ? ' trial' : o.special ? ' special' : '') + '">' + sealHtml +
+        '<div class="o-head"><span class="o-name">' + esc(o.customer) + '</span>' +
+        '<span class="o-area">' + DATA.AREAS[o.area].name + ' · 距此 ' + DATA.AREAS[o.area].dist + ' 程</span></div>' +
+        '<div class="o-body"><span class="o-food">' + esc(o.food) + '</span>' + tagHtml + '</div>' +
+        (o.note ? '<div class="o-note">' + esc(o.note) + '</div>' : '') +
+        '<div class="o-foot"><div class="o-meta">' +
+        '<span>酬 <b class="o-pay">' + o.pay + '</b></span>' +
+        '<span>限 <b>' + o.limit + 's</b></span>' +
+        '<span>需 <b' + (risky ? ' class="red"' : '') + '>' + est + 's</b></span>' +
+        '</div>' +
+        '<button class="btn primary o-btn" data-accept="' + o.id + '">' + (o.trial ? '迎接试炼' : o.special ? '揭榜急送' : '揭榜起送') + '</button></div></article>';
     });
     var rerollCost = hasBuild('慧眼识珠流') ? 3 : 5;
     html += '<div class="row-btns">' +
-      '<button class="btn" id="btnReroll">🔄 换一批（-' + rerollCost + ' 灵石）</button>' +
-      '<button class="btn' + (S.meditating ? ' primary' : '') + '" id="btnMeditate">🧘 ' + (S.meditating ? '打坐中…' : '打坐（功德+道心）') + '</button></div>';
+      '<button class="btn" id="btnReroll">换一批榜文（-' + rerollCost + ' 灵石）</button>' +
+      '<button class="btn' + (S.meditating ? ' primary' : '') + '" id="btnMeditate">' + (S.meditating ? '吐纳调息中…' : '打坐吐纳（功德与道心）') + '</button></div>';
     var ps = playerScore(), rs = rivalScore();
-    html += '<div class="muted small center mt8">难度 ' + difficulty().ico + difficulty().name +
-      ' · 好评率 ' + (rate === null ? '--' : rate + '%') +
-      ' · 连续好评 ' + S.goodStreak + ' · 连续差评 ' + S.badStreak + '（三连差评会遭天谴⚡）</div>' +
-      ((S.flags.heat || 0) >= 2 ? '<div class="small center" style="color:var(--gold)">🔥 五星连击 ×' + S.flags.heat + ' · 报酬 +' + Math.min(S.flags.heat * 5, hasBuild('赏金急脚流') ? 35 : 25) + '%</div>' : '') +
-      '<div class="muted small center">🏆 骑手榜：' + esc(displayName()) + ' ' + ps + ' 分' +
-      (ps > rs ? ' 🥇榜一' : ' 🥈第二') + ' · 蓝袍宗·燕十三 ' + rs + ' 分</div>';
+    html += '<div class="ledger-summary">' +
+      '<div>难度 · ' + difficulty().name + '　好评率 ' + (rate === null ? '--' : rate + '%') +
+      '　连好评 ' + S.goodStreak + '　连差评 ' + S.badStreak + '（三连差评遭天谴）</div>' +
+      ((S.flags.heat || 0) >= 2 ? '<div class="heat-line">五星连击 ×' + S.flags.heat + ' · 报酬 +' + Math.min(S.flags.heat * 5, hasBuild('赏金急脚流') ? 35 : 25) + '%</div>' : '') +
+      '<div>骑手榜 · ' + esc(displayName()) + ' <b>' + ps + '</b> 分' + (ps > rs ? '（榜首）' : '（次席）') + '　对　蓝袍宗·燕十三 <b>' + rs + '</b> 分</div>' +
+      '</div>';
     pane.innerHTML = html;
   }
 
@@ -1547,6 +1652,13 @@
           : '<button class="btn" data-box="' + b.id + '">' + b.costs[cur] + ' 灵石</button>') +
         '</div>';
     });
+
+    if (relOf('biao').trust >= 1) {
+      html += '<div class="sec-title">人脉助力</div>';
+      html += '<div class="item"><div class="i-info"><div class="i-name">铁牛押运符<span class="lv">存 ' + (S.flags.biaoEscort || 0) + '/3 张</span></div>' +
+        '<div class="i-desc">铁牛大哥亲自押车：下一趟所有寻常劫道凶险一概由他挡下（宿怨寻仇等因果局除外）。</div></div>' +
+        '<button class="btn" data-biao="1"' + ((S.flags.biaoEscort || 0) >= 3 ? ' disabled' : '') + '>30 灵石</button></div>';
+    }
 
     html += '<div class="sec-title">雇佣骑手（自动配送 · 离线也跑单）</div>';
     var full = S.riders >= DATA.RIDERS.max;
@@ -1771,7 +1883,7 @@
       '<div class="sec-title">危险区</div>' +
       '<div class="row-btns"><button class="btn danger" id="btnReset">🗑️ 删除存档重新开始</button></div>' +
       '<div class="sec-title">关于</div>' +
-      '<div class="muted small">《我在修仙界送外卖》v2.4.3 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
+      '<div class="muted small">《我在修仙界送外卖》v2.5.0 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
       '题材：修仙 × 外卖 · 玩法：择路配送 + 神通操作 + 情报事件 + 人脉经营 + 因果链 + 轮回天赋 + 多结局</div>';
   }
 
@@ -1812,7 +1924,9 @@
       if (!modalOpen) {
         var d = delivery;
         if (!d.safeMode) {
-          d.integrity = clamp(d.integrity - 0.22 * dt * difficulty().decayMul * (1 + 0.03 * Math.max(0, level() - 4)) * (1 - 0.25 * S.box.warm) * (d.pill ? 0.5 : 1), 0, 100);
+          var ftNow = foodTrait(d.order.food);
+          var ftDecay = ftNow ? (ftNow.id === 'soup' ? 1.15 : ftNow.id === 'cold' ? 0.8 : 1) : 1;
+          d.integrity = clamp(d.integrity - 0.22 * dt * difficulty().decayMul * (1 + 0.03 * Math.max(0, level() - 4)) * (1 - 0.25 * S.box.warm) * (d.pill ? 0.5 : 1) * ftDecay, 0, 100);
         }
         // 御风诀生效中：进度按 ×1.8 推进
         if (now < d.yufengUntil) d.start -= dt * 0.8 * 1000;
@@ -1872,12 +1986,13 @@
     S.flags.rivalScore = (S.flags.rivalScore || 0) + dt * (3 + level()) / 60;
     S.flags.playSecs = (S.flags.playSecs || 0) + dt;
 
-    // 天机轮换检测（修仙历 · 8 小时一时辰）
+    // 天机轮换检测（修仙历 · 12 分钟一轮，突破易天）
     var ww = weatherWindow();
     if (S.flags.weatherWindow !== ww) {
       S.flags.weatherWindow = ww;
       var cw = currentWeather();
-      log('🌌 天机流转：' + cw.ico + ' ' + cw.name + '——' + cw.desc, 'l-evt');
+      log('【天机流转】' + cw.name + '——' + cw.desc, 'l-evt');
+      toast('天机易变 · ' + cw.name);
       if (activeTab === 'orders' && !delivery && !modalOpen) renderOrders();
     }
     if (now >= rivalLineAt && !modalOpen) {
@@ -1901,7 +2016,7 @@
 
   /* ---------------- 事件绑定 ---------------- */
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
+    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],[data-biao],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
     if (!t) return;
 
     if (t.classList.contains('tab')) {
@@ -1919,6 +2034,7 @@
     if (t.dataset.ending) { doEnding(t.dataset.ending); return; }
     if (t.dataset.rider) { buyRider(); return; }
     if (t.dataset.dispatch) { buyDispatch(parseInt(t.dataset.dispatch, 10)); return; }
+    if (t.dataset.biao) { buyBiaoEscort(); return; }
     if (t.dataset.talent) { buyTalent(t.dataset.talent); return; }
     if (t.dataset.diff) { setDifficulty(t.dataset.diff); return; }
 
