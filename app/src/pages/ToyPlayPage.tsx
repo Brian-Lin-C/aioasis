@@ -1,11 +1,26 @@
+import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { toys } from '../data/toys'
+import { scrollToTop, setScrollLocked } from '../hooks/useLenis'
 
-/** 全屏游玩页：顶部一条返回栏，其余全部留给游戏 iframe（沙盒隔离） */
+/** 全屏游玩页：顶部一条返回栏，其余全部留给游戏 iframe（沙盒隔离）。锁定外层滚动防止滚轮穿透导致画面跑偏 */
 export default function ToyPlayPage() {
   const { slug } = useParams<{ slug: string }>()
   const toy = toys.find((t) => t.slug === slug)
+
+  useEffect(() => {
+    scrollToTop()
+    window.scrollTo(0, 0)
+    setScrollLocked(true)
+    const prevOverscroll = document.documentElement.style.overscrollBehavior
+    document.documentElement.style.overscrollBehavior = 'none'
+    return () => {
+      setScrollLocked(false)
+      document.documentElement.style.overscrollBehavior = prevOverscroll
+      scrollToTop()
+    }
+  }, [])
 
   if (!toy) {
     return (
@@ -24,7 +39,7 @@ export default function ToyPlayPage() {
   const src = `${import.meta.env.BASE_URL}toys/${toy.slug}/${toy.entry ?? 'index.html'}`
 
   return (
-    <div className="flex h-screen flex-col pt-16 md:pt-20">
+    <div className="flex h-screen flex-col overflow-hidden pt-16 md:pt-20">
       <div className="flex items-center justify-between gap-4 border-b border-fg/10 px-4 py-2.5 md:px-6">
         <Link
           to="/resources/experiments"

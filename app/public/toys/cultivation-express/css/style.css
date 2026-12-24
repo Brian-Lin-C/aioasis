@@ -27,7 +27,7 @@
 }
 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
-html,body{height:100%;}
+html,body{height:100%;overscroll-behavior:none;}
 body{
   background:var(--desk);
   background-image:radial-gradient(ellipse at 50% 0%, #2c2017 0%, var(--desk) 70%);
@@ -184,7 +184,7 @@ kbd{
 .tab:hover{color:var(--ink);} .tab.active{color:var(--ink);font-weight:700;}
 .tab.active::after{transform:scaleX(1);left:8%;right:8%;height:3px;}
 
-#main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 4px 14px 0;}
+#main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 4px 14px 0;}
 #main::-webkit-scrollbar{width:5px;} #main::-webkit-scrollbar-thumb{background:var(--line-strong);}
 .pane{display:none;} .pane.active{display:block;animation:inkIn .2s ease-out;}
 @keyframes inkIn{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:translateY(0);}}
@@ -286,7 +286,7 @@ textarea{width:100%;min-height:90px;background:var(--paper-hi);color:var(--ink);
 .loghead-en{font-family:Georgia,serif;font-weight:400;font-size:9px;letter-spacing:.2em;color:var(--muted);}
 .log-subnote{font-size:11px;color:var(--muted);margin-top:4px;padding-bottom:8px;border-bottom:1px solid var(--line);}
 #log{
-  flex:1;min-height:0;overflow-y:auto;font-size:12.5px;line-height:1.7;margin-top:8px;
+  flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;font-size:12.5px;line-height:1.7;margin-top:8px;
   display:flex;flex-direction:column;gap:5px;padding-right:4px;
   -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.6) 12%, #000 28%);
   mask-image:linear-gradient(to bottom, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.6) 12%, #000 28%);
@@ -418,3 +418,28 @@ textarea{width:100%;min-height:90px;background:var(--paper-hi);color:var(--ink);
   #settleCard{left:50%;right:auto;transform:translateX(-50%);bottom:120px;width:330px;}
   #settleCard.hide-out{transform:translateX(-50%);}
 }
+
+#modal{overscroll-behavior:contain;}
+#sidebar{overflow-y:auto;overscroll-behavior:contain;}
+
+/* ---------- v2.8 法宝构筑 / 道念 / 丹膳 ---------- */
+.art-item .i-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.art-ico{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:22px;height:22px;font-family:var(--serif);font-size:12px;font-weight:700;
+  border:1.5px solid var(--ink-soft);color:var(--ink-soft);line-height:1;
+}
+.rar-凡品 .art-ico{border-color:var(--line-strong);color:var(--ink-soft);}
+.rar-灵品 .art-ico{border-color:var(--azure);background:rgba(59,90,105,.1);color:var(--azure);}
+.rar-仙品 .art-ico{border-color:var(--cinnabar);background:rgba(179,54,40,.1);color:var(--cinnabar);}
+.rar-仙品{border-left:2px solid rgba(179,54,40,.5);}
+.art-rar{
+  font-family:var(--sans);font-size:10px;font-weight:400;padding:0 5px;
+  border:1px solid var(--line-strong);color:var(--muted);background:rgba(255,250,238,.5);
+}
+.rar-仙品 .art-rar{border-color:rgba(179,54,40,.5);color:var(--cinnabar);}
+.rar-灵品 .art-rar{border-color:rgba(59,90,105,.5);color:var(--azure);}
+.sub-h{font-family:var(--serif);font-size:12px;font-weight:700;color:var(--ink-soft);letter-spacing:.12em;margin:8px 0 2px;padding-left:8px;}
+.end-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.end-btns .btn{flex:1;min-width:110px;padding:5px 10px;}
+.end-btns .btn:hover{background:var(--cinnabar);border-color:var(--cinnabar);color:var(--paper-hi);}

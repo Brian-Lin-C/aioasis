@@ -177,6 +177,7 @@
       riders: 0, dispatch: 0,
       buffs: { speedUntil: 0, safeNext: 0 },
       flags: {},
+      artsOwned: [],
       quests: [],
       personality: { kindness: 0, adventure: 0, business: 0, cautious: 0 }, // v2.2 预埋：行为标签
       relationships: {}, // v2.2 预埋：NPC 关系网（{ npcId: { level, trust, flags:[] } }）
@@ -219,6 +220,7 @@
       S.arts = Object.assign({ shenfa: 0, hutu: 0, shenshi: 0, guixi: 0, dianjin: 0 }, data.s.arts);
       S.buffs = Object.assign({ speedUntil: 0, safeNext: 0 }, data.s.buffs);
       S.flags = data.s.flags || {};
+      S.artsOwned = data.s.artsOwned || [];
       S.personality = Object.assign({ kindness: 0, adventure: 0, business: 0, cautious: 0 }, data.s.personality);
       S.relationships = data.s.relationships || {};
       META = Object.assign({ marks: 0, talents: {}, name: '', history: [] }, data.meta);
@@ -272,7 +274,7 @@
   }
   function home() { if (!S.flags.home) S.flags.home = {}; return S.flags.home; }
   function homeLv(id) { return home()[id] || 0; }
-  function maxMana() { return homeLv('spring') >= 3 ? 130 : 100; }
+  function maxMana() { return (homeLv('spring') >= 3 ? 130 : 100) + Math.round(20 * artLv('yangjian')); }
   function riderInterval() { return homeLv('shelf') >= 3 ? 34 : DATA.RIDERS.interval; }
   function offlineCapSec() { return (homeLv('shelf') >= 3 ? 12 : 8) * 3600; }
   function flagLv() { return S.flags.flagLv || 0; }
@@ -528,10 +530,11 @@
   /* ---------------- 骑手自动化 ---------------- */
   function riderCost() { return Math.round(DATA.RIDERS.baseCost * Math.pow(DATA.RIDERS.costMul, S.riders)); }
   function autoArea() { return Math.min(1 + S.dispatch, DATA.AREAS.length - 1); }
+  function autoRouteMul() { var r = S.flags.autoRoute || 0; return r === 1 ? 1.2 : r === 2 ? 0.85 : 1.0; }
   function autoPay() {
     var a = DATA.AREAS[autoArea()];
     var eff = autoArea() <= 1 ? DATA.RIDERS.efficiency : DATA.DISPATCH[autoArea() - 2].eff;
-    return Math.max(1, Math.round((a.payMin + a.payMax) / 2 * eff * (1 + 0.06 * flagLv())));
+    return Math.max(1, Math.round((a.payMin + a.payMax) / 2 * eff * (1 + 0.06 * flagLv()) * autoRouteMul()));
   }
   function completeAutoOrders(n) {
     if (n <= 0) return;
@@ -541,6 +544,15 @@
     S.flags.autoOrders = prev + n;
     // 放置反哺：代送单也能让东家涨经验与功德
     S.exp += n * 2;
+    // 商路材料产出：民生线每6单1灵果；探秘线每4单1灵草或灵泉；贡品线不带材料
+    var ar = S.flags.autoRoute || 0;
+    if (ar === 0) {
+      S.flags.fruitAcc = (S.flags.fruitAcc || 0) + n;
+      while (S.flags.fruitAcc >= 6) { S.flags.fruitAcc -= 6; matsBag().fruit += 1; }
+    } else if (ar === 2) {
+      S.flags.matExpAcc = (S.flags.matExpAcc || 0) + n;
+      while (S.flags.matExpAcc >= 4) { S.flags.matExpAcc -= 4; matsBag()[Math.random() < 0.5 ? 'herb' : 'water'] += 1; }
+    }
     S.flags.autoMeritAcc = (S.flags.autoMeritAcc || 0) + n;
     var gotMerit = 0;
     while (S.flags.autoMeritAcc >= 8) { S.flags.autoMeritAcc -= 8; S.merit += 1; gotMerit++; }
@@ -751,8 +763,7 @@
     if (String(id).indexOf('adv_') === 0) {
       order = getAdventureOrder(String(id).slice(4));
       if (!order) return;
-      S.flags.adventureCd = Date.now() + 150000; // 奇遇接取后进入 2.5 分钟冷却
-      S.flags.adventure = null;
+      S.flags.adventure = null; // 奇遇冷却在选路线后按罗盘加成本一并计算
     } else {
       idx = orders.findIndex(function (o) { return o.id === id; });
       if (idx < 0) return;
@@ -766,16 +777,23 @@
     }
     var route = routeDef(routeId) || DATA.ROUTES[0];
     var st = routeStats(route);
+    if (order.chain && artLv('pangu') > 0) order.pay = Math.round(order.pay * (1 + 0.2 * artLv('pangu')));
+    if (route.id !== 'road' && artLv('mazhang') > 0) order.pay = Math.round(order.pay * (1 + 0.03 * artLv('mazhang')));
+    if (route.id !== 'road' && thoughtDone('bold')) order.pay = Math.round(order.pay * 1.12);
+    if (thoughtDone('biz')) order.pay = Math.round(order.pay * 1.08);
     order.pay = Math.max(1, Math.round(order.pay * st.pay));
     var ft = foodTrait(order.food);
     if (ft) {
       if (ft.id === 'soup' && route.id === 'road') order.pay = Math.round(order.pay * 1.08);
       if (ft.id === 'spicy' && order.area >= 3) order.pay = Math.round(order.pay * 1.12);
     }
+    if (order.chain) S.flags.adventureCd = Date.now() + (artLv('pangu') > 0 ? 75000 : 150000);
     var biaoOn = (S.flags.biaoEscort || 0) > 0;
     if (biaoOn) S.flags.biaoEscort--;
 
     var expect = baseTime(order) * st.time / speed();
+    if (route.id !== 'road' && artLv('mazhang') > 0) expect = Math.max(3, expect * Math.max(0.5, 1 - 0.05 * artLv('mazhang')));
+    if ((S.flags.brewStorm || 0) > 0) { expect = expect * 0.88; S.flags.brewStorm--; }
     var baseEvt = order.area <= 1 ? rnd(0, 1) : order.area <= 2 ? rnd(1, 2) : rnd(1, 3);
     var nEvt = clamp(Math.round(baseEvt * st.event * difficulty().eventMul), 0, 4);
     if (order.special === 'biaolian') nEvt = Math.max(0, nEvt - 1);
@@ -789,9 +807,12 @@
     S.buffs.safeNext = 0;
     var initShield = false;
     if ((S.flags.prayShield || 0) > 0) { S.flags.prayShield--; initShield = true; }
+    if ((S.flags.brewWake || 0) > 0) { S.flags.brewWake--; initShield = true; }
     if ((S.flags.springShieldNext || 0) > 0 && !initShield) { S.flags.springShieldNext--; initShield = true; }
     var pill = (S.flags.pillBuff || 0) > 0;
     if (pill) S.flags.pillBuff--;
+    var iceOn = (S.flags.brewIce || 0) > 0;
+    if (iceOn) S.flags.brewIce--;
 
     delivery = {
       order: order,
@@ -807,6 +828,7 @@
       eventHurtMul: (1 - 0.2 * S.box.seal) * (pill ? 0.5 : 1),
       safeMode: safeMode,
       pill: pill,
+      ice: iceOn,
       mana: 100,
       cds: {},
       yufengUntil: 0,
@@ -850,7 +872,7 @@
       if (di < 0) {
         if (d.shield) { d.shield = false; di = 0; res.log = (res.log || '') + '（镇食诀挡下了餐损）'; }
         else if (d.safeMode) { di = 0; res.log = (res.log || '') + '（平安符挡下了餐损）'; }
-        else di = Math.round(di * (d.eventHurtMul || 1) * (1 - 0.15 * S.arts.hutu));
+        else { var jadeMul = Math.max(0.15, 1 - 0.12 * artLv('yuxi')); di = Math.round(di * (d.eventHurtMul || 1) * (1 - 0.15 * S.arts.hutu) * jadeMul); }
       }
       d.integrity = clamp(d.integrity + di, 0, 100);
     }
@@ -865,21 +887,22 @@
   }
 
   /* ---------------- 事件摇号（多结果 · 属性偏移） ---------------- */
-  function calcOutWeights(outs, isWild) {
+  function calcOutWeights(outs, isWild, isDanger) {
     var wildBoost = (isWild && S.flags.beastToken) ? 1.7 : 1;
+    var dangerBoost = isDanger ? (1 + 0.25 * artLv('yinlei') + (thoughtDone('bold') ? 0.15 : 0)) : 1;
     var luckF = 0.7 + S.luck / 100;              // 气运 50 → 1.2；100 → 1.7；0 → 0.7
     var badF = 1.3 - S.luck / 150;               // 气运 50 → 0.97；100 → 0.63；0 → 1.3
     var ji2 = S.arts.shenshi >= 2 ? 1.25 : 1;    // 灵眸 2 级：逢凶化吉
     return outs.map(function (o) {
       var w = o.w;
-      if (o.good) w *= luckF * ji2 * wildBoost;
+      if (o.good) w *= luckF * ji2 * wildBoost * dangerBoost;
       if (o.bad) w *= badF / ji2;
       return w;
     });
   }
-  function oddsTag(ch, revealLv) {
+  function oddsTag(ch, revealLv, isDanger) {
     if (!ch.outs || !ch.outs.length) return '';
-    var ws = calcOutWeights(ch.outs, false);
+    var ws = calcOutWeights(ch.outs, false, isDanger);
     var total = ws.reduce(function (a, b) { return a + b; }, 0) || 1;
     var g = 0, b = 0;
     ch.outs.forEach(function (o, i) { if (o.good) g += ws[i]; else if (o.bad) b += ws[i]; });
@@ -893,9 +916,9 @@
     return '大凶';
   }
 
-  function rollOutcome(ch, ctx, isWild) {
+  function rollOutcome(ch, ctx, isWild, isDanger) {
     var outs = ch.outs;
-    var ws = calcOutWeights(outs, isWild);
+    var ws = calcOutWeights(outs, isWild, isDanger);
     var sum = ws.reduce(function (a, b) { return a + b; }, 0);
     var r = Math.random() * sum, out = outs[outs.length - 1];
     for (var i = 0; i < outs.length; i++) {
@@ -961,11 +984,27 @@
     countDecision();
     if (chObj.pers) bumpPersonality(chObj.pers, 1);
     var isWild = !!opts.isWild;
+    var isDanger = !!opts.isDanger;
+    var isKind = !!opts.isKind;
     var perform = function () {
       var info = null;
-      if (chObj.outs) info = rollOutcome(chObj, ctx, isWild);
+      if (chObj.outs) info = rollOutcome(chObj, ctx, isWild, isDanger);
       else if (chObj.run) { var r = chObj.run(ctx); if (r && r.log) eff(r); info = { log: (r && r.log) || '一切如常，继续赶路。', cls: 'r-good' }; }
       else info = { log: '一切如常，继续赶路。', cls: 'r-good' };
+      // 法宝与道念的后置协同
+      if (delivery) {
+        if (artLv('putuan') > 0) S.resolve = clamp(S.resolve + 1.5 * artLv('putuan'), 0, 100);
+        if (info.out && info.out.good) {
+          if (artLv('hongsheng') > 0) S.luck = clamp(S.luck + 2 * artLv('hongsheng'), 0, 100);
+          if (isKind && thoughtDone('kind')) S.merit += 2;
+        }
+        // 途中顺手拾取灵材（小概率，丰富丹膳循环）
+        if (!opts.noMat && Math.random() < 0.22) {
+          var mk = pick(['herb', 'water', 'fruit']);
+          matsBag()[mk] += 1;
+          info.log += '\n（顺手在路边收了一份「' + DATA.MATS[mk].name + '」，可在修炼页秘制丹膳）';
+        }
+      }
       checkAchievements(); save(); render();
       var cls = info.cls || (info.out && info.out.bad ? 'r-bad' : info.out && info.out.good ? 'r-gold' : 'r-good');
       if (cls === 'r-bad') SFX.bad(); else SFX.wood();
@@ -993,7 +1032,7 @@
     var el = document.getElementById('settleCard');
     if (el) { el.classList.add('hidden'); el.classList.remove('hide-out'); }
   }
-  function showSettlement(o, stars, ig, pay, tip, heat) {
+  function showSettlement(o, stars, ig, pay, tip, heat, trigArts) {
     dismissSettle();
     var el = document.getElementById('settleCard');
     if (!el) return;
@@ -1006,6 +1045,9 @@
     var restMul = payMul() * (1 + Math.min(heat * 0.05, hasBuild('赏金急脚流') ? 0.35 : 0.25)) * difficulty().payMul;
     if (restMul > 1.005) lines.push({ label: '法宝、连击与难度加成', val: '×' + restMul.toFixed(2), mult: true });
     if (tip > 0) lines.push({ label: '客人打赏小费', val: '+' + tip, mult: false, green: true });
+    (trigArts || []).forEach(function (t) {
+      lines.push({ label: t.label, val: t.val, mult: !/^\+/.test(t.val) });
+    });
 
     var html = '<div class="st-seal">' + (stars >= 4 ? '讫' : stars === 3 ? '平' : '忧') + '</div>' +
       '<div class="st-head"><span>结单回执 · ' + o.customer + '</span></div>' +
@@ -1144,9 +1186,9 @@
       .filter(function (ch) { return !ch.cond || ch.cond(ctx); })
       .map(function (ch) {
         return {
-          t: ch.t, hint: ch.hint, tag: oddsTag(ch, revealLv), tip: modifierTip(ch, evt),
+          t: ch.t, hint: ch.hint, tag: oddsTag(ch, revealLv, !!(evt.tags && evt.tags.indexOf('danger') >= 0)), tip: modifierTip(ch, evt),
           run: function () {
-            runChoiceFlow(ch, ctx, { recordEvt: evt.id, isWild: !!(evt.tags && evt.tags.indexOf('wild') >= 0) });
+            runChoiceFlow(ch, ctx, { recordEvt: evt.id, isWild: !!(evt.tags && evt.tags.indexOf('wild') >= 0), isDanger: !!(evt.tags && evt.tags.indexOf('danger') >= 0), isKind: !!(evt.tags && evt.tags.indexOf('kind') >= 0) });
           },
         };
       });
@@ -1191,6 +1233,30 @@
       S.flags.tipEvent = 1;
       evtText = '【第一次遇到变故】你的抉择会影响餐品完整度与耗时，进而决定星级评价；选项下的灰字是后果提示。修炼「灵眸」后还能看破事件内幕。\n\n' + evtText;
     }
+    // 极乐迪斯科式被动检定：属性足够时自动出现免费直觉选项（每单限一次，非因果宿怨局）
+    if (!d.intuitionUsed && !evt.flag) {
+      if (S.resolve >= 55) {
+        choices.push({
+          t: '☯ 道心检定 · 岿然不动', tag: '道心≥55 通过',
+          hint: '被动检定已通过 · 不耗道心，微耗时但稳保餐品周全',
+          run: function () {
+            if (delivery) delivery.intuitionUsed = true;
+            runFixedResult({ dt: 4, dr: 2, log: '你道心澄澈，任他风雨妖言，自岿然不动。旁人纷纷侧目让开一条道，你稳稳护着餐箱穿了过去。（道心被动检定通过）' });
+          },
+        });
+      }
+      if (S.arts.shenshi >= 2) {
+        choices.push({
+          t: '☯ 灵眸检定 · 洞若观火', tag: '灵眸2级 通过',
+          hint: '被动检定已通过 · 凭过人眼力一眼识得其中油水与机锋',
+          run: function () {
+            if (delivery) delivery.intuitionUsed = true;
+            runFixedResult({ dm: 3, ds: Math.round(14 + d.order.area * 6), log: '你灵眸微开，这桩局里谁心虚、谁藏私，一眼看得明明白白。对方被你看破心思，只得客客气气递上好处送你上路。（灵眸被动检定通过）' });
+          },
+        });
+      }
+    }
+
     // 「按惯例速办」：同一事件见过 3 次以上后提供一键沿用上回抉择
     var seenCnt = (S.flags.evtCount || {})[evt.id] || 0;
     var lastT = (S.flags.evtLast || {})[evt.id];
@@ -1201,13 +1267,43 @@
         var origChoice = null;
         evt.choices.forEach(function (oc) { if (oc.t === found.t) origChoice = oc; });
         choices.unshift({ t: '速办 · 沿用上次抉择', hint: '故事已熟，不必重读——直接按「' + lastT + '」处理', tag: found.tag, routine: true, run: function () {
-          if (origChoice) runChoiceFlow(origChoice, ctx, { recordEvt: evt.id, isWild: !!(evt.tags && evt.tags.indexOf('wild') >= 0), skipDice: true });
+          if (origChoice) runChoiceFlow(origChoice, ctx, { recordEvt: evt.id, isWild: !!(evt.tags && evt.tags.indexOf('wild') >= 0), isDanger: !!(evt.tags && evt.tags.indexOf('danger') >= 0), isKind: !!(evt.tags && evt.tags.indexOf('kind') >= 0), skipDice: true });
           else found.run();
         } });
       }
     }
     openModal(evt.title, evtText, choices, { seal: '险' });
     log('⚠️ 途中变故：' + evt.title, 'l-evt');
+  }
+
+  function checkThoughtProgress() {
+    var aid = S.flags.thoughtActive;
+    if (!aid) return;
+    var t = DATA.THOUGHTS.find(function (x) { return x.id === aid; });
+    if (!t) return;
+    if (S.total - (S.flags.thoughtStartTotal || 0) >= t.needOrders) {
+      S.flags.thoughts = S.flags.thoughts || {};
+      S.flags.thoughts[t.id] = 1;
+      delete S.flags.thoughtActive;
+      log('🧘 道念圆满「' + t.name + '」！' + t.epiphany, 'l-gold');
+      log('✦ 永久道念神通：' + t.perk, 'l-gold');
+      toast('🧘 悟道 · ' + t.name);
+      SFX.wood();
+    }
+  }
+
+  function checkEndingReadyNotice() {
+    S.flags.endNotified = S.flags.endNotified || {};
+    ['home', 'tycoon', 'ascend', 'demon'].forEach(function (id) {
+      if (endingAvailable(id) && !S.flags.endNotified[id]) {
+        S.flags.endNotified[id] = 1;
+        var e = DATA.ENDINGS.find(function (x) { return x.id === id; });
+        if (e) {
+          log('📜 结局机缘已至：你已满足「' + e.name + '」的条件！接单页顶部已挂出「结局机缘」卡，可随时证道，也可继续游历。', 'l-gold');
+          toast('📜 可达成结局 · ' + e.name);
+        }
+      }
+    });
   }
 
   function finishDelivery() {
@@ -1223,8 +1319,21 @@
     else if (ig >= 55) stars = 3;
     else if (ig >= 40) stars = 2;
     else stars = 1;
+    var trigArts = [];
     var ft0 = foodTrait(o.food);
-    if (late) stars = Math.min(stars, (ft0 && ft0.id === 'cold') ? 2 : 3);
+    if (late) {
+      if (artLv('pojie') > 0) trigArts.push({ label: '法宝·破界金针', val: '免超时降星' });
+      else {
+        var capLate = (ft0 && ft0.id === 'cold') ? 2 : 3;
+        if (thoughtDone('calm')) capLate = Math.max(capLate, 4);
+        stars = Math.min(stars, capLate);
+      }
+    }
+    if (stars <= 2 && artLv('zhiren') > 0 && Math.random() < 0.4 * artLv('zhiren')) {
+      stars = 3; late = false;
+      trigArts.push({ label: '法宝·替身纸人（焚毁）', val: '免差评' });
+      log('🧻 替身纸人无火自燃，纸灰替你抹去了这单差评！', 'l-gold');
+    }
 
     var good = stars >= 4 && !late;
     var bad = stars <= 2 || late;
@@ -1234,11 +1343,29 @@
     var heatMul = 1 + Math.min(heat * 0.05, heatCap); // 五星连击：每连 +5% 报酬
     var pay = o.pay * (0.4 + ig / 160) * (stars >= 4 ? 1.2 : stars === 3 ? 0.9 : 0.6) * payMul() * heatMul * difficulty().payMul;
     pay = Math.max(1, Math.round(pay));
+    // 法宝对灵石报酬的构筑加成（逐项记录进结算回执）
+    if (artLv('suanpan') > 0) {
+      var spAdd = Math.round(12 * artLv('suanpan'));
+      pay += spAdd; trigArts.push({ label: '法宝·玲珑算盘保底', val: '+' + spAdd });
+    }
+    if (S.flags.lastFive && artLv('xianglu') > 0) {
+      var xlAdd = Math.round(pay * 0.22 * artLv('xianglu'));
+      pay += xlAdd; trigArts.push({ label: '法宝·余温香炉（承接五星）', val: '+' + xlAdd });
+    }
+    if (artLv('chihun') > 0) {
+      var chAdd = Math.round(pay * 0.35 * artLv('chihun'));
+      pay += chAdd; trigArts.push({ label: '法宝·嗜血餐盒加成', val: '+' + chAdd });
+    }
+    if (artLv('shuangbei') > 0 && Math.random() < 0.18 * artLv('shuangbei')) {
+      var sbAdd = Math.round(pay * 0.45);
+      pay += sbAdd; trigArts.push({ label: '法宝·双倍食盒·豪客加菜', val: '+' + sbAdd });
+    }
+    S.flags.lastFive = (stars === 5);
     var tip = 0;
     var zhaoCai = Date.now() < (S.flags.zhaocaiUntil || 0);
-    var tipChance = (0.15 + 0.12 * S.arts.dianjin + (hasBuild('因果商人流') ? 0.15 : 0)) * (zhaoCai ? 2 : 1);
+    var tipChance = (0.15 + 0.12 * S.arts.dianjin + (hasBuild('因果商人流') ? 0.15 : 0) + 0.05 * artLv('tongqian') + (thoughtDone('biz') ? 0.08 : 0)) * (zhaoCai ? 2 : 1);
     if (good && (o.regular || Math.random() < tipChance)) {
-      tip = Math.round(o.pay * (0.2 + Math.random() * 0.4));
+      tip = Math.round(o.pay * (0.2 + Math.random() * 0.4) * (1 + 0.2 * artLv('tongqian')));
       if (hasBuild('因果商人流')) tip = Math.round(tip * 1.25);
       if (zhaoCai) tip = Math.round(tip * 1.3);
       if (homeLv('warmStove') >= 2) tip = Math.round(tip * 1.05);
@@ -1246,7 +1373,7 @@
     }
 
     var meritGain = 0;
-    if (good) meritGain = 3 + o.area + (o.special === 'bigshot' ? 10 : 0) + (o.special === 'demon' ? 8 : 0) + (o.chain ? 6 : 0);
+    if (good) meritGain = 3 + o.area + (o.special === 'bigshot' ? 10 : 0) + (o.special === 'demon' ? 8 : 0) + (o.chain ? 6 : 0) + Math.round(artLv('muyu'));
     var expGain = 8 + o.area * 5 + (good ? 4 : 0) + (o.special ? 10 : 0);
 
     S.stones += pay + tip;
@@ -1386,7 +1513,8 @@
     if (o.area >= 3) unlockAch('area4');
     if (o.area >= 4) unlockAch('area5');
 
-    showSettlement(o, stars, ig, pay, tip, S.flags.heat || 0);
+    checkThoughtProgress();
+    showSettlement(o, stars, ig, pay, tip, S.flags.heat || 0, trigArts);
     guideAdvance('deliver');
     refillOrders();
 
@@ -1406,6 +1534,7 @@
       S.flags.weatherShift = (S.flags.weatherShift || 0) + 1;
     }
 
+    checkEndingReadyNotice();
     checkAchievements();
     save();
     render();
@@ -1540,8 +1669,187 @@
   function rerollCostVal() {
     var base = hasBuild('慧眼识珠流') ? 3 : 5;
     if (homeLv('shelf') >= 2) base = Math.max(1, base - 2);
+    if (artLv('suanpan') > 0) base = Math.max(1, Math.round(base - 2 * artLv('suanpan')));
     return base;
   }
+  /* ---------------- 法宝构筑核心（装备槽 · 行市 · 升星 · 混元放大） ---------------- */
+  function artsList() { S.artsOwned = S.artsOwned || []; return S.artsOwned; }
+  function artSlots() { return 3 + (S.flags.artSlotLv || 0); }
+  function equippedArts() { return artsList().filter(function (a) { return a && a.on; }); }
+  function artOwnedObj(id) {
+    var list = artsList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function artBaseLv(id) { var o = artOwnedObj(id); return (o && o.on) ? (o.lv || 1) : 0; }
+  function artMulAll() { return 1 + 0.15 * artBaseLv('hundun'); }
+  function artLv(id) {
+    var b = artBaseLv(id);
+    if (!b) return 0;
+    return id === 'hundun' ? b : b * artMulAll();
+  }
+  function artDef(id) { return (DATA.ARTIFACTS || []).find(function (x) { return x.id === id; }); }
+  function thoughtDone(id) { return !!(S.flags.thoughts && S.flags.thoughts[id]); }
+
+  function ensureArtMarket() {
+    S.flags.artMarket = Array.isArray(S.flags.artMarket) ? S.flags.artMarket.filter(function (id) { return !!artDef(id); }) : [];
+    var guard = 0;
+    while (S.flags.artMarket.length < 3 && guard++ < 60) {
+      var pool = DATA.ARTIFACTS.filter(function (d) {
+        if (S.flags.artMarket.indexOf(d.id) >= 0) return false;
+        var o = artOwnedObj(d.id);
+        return !o || (o.lv || 1) < 3;
+      });
+      if (!pool.length) break;
+      S.flags.artMarket.push(pick(pool).id);
+    }
+  }
+
+  function buyArtifact(id) {
+    var def = artDef(id);
+    if (!def) return;
+    var owned = artOwnedObj(id);
+    if (owned && (owned.lv || 1) >= 3) { toast('这件法宝已炼至三星圆满'); return; }
+    var cost = owned ? Math.round(def.cost * 1.2 * (owned.lv || 1)) : def.cost;
+    if (S.stones < cost) { toast('灵石不足（需 ' + cost + ' 灵石）'); return; }
+    S.stones -= cost;
+    if (owned) {
+      owned.lv = (owned.lv || 1) + 1;
+      log('✨ 法宝升星「' + def.name + '」炼至 ' + owned.lv + ' 星，效果增强！', 'l-gold');
+      toast('✨ ' + def.name + ' 升至 ' + owned.lv + ' 星');
+    } else {
+      var autoOn = equippedArts().length < artSlots();
+      artsList().push({ id: id, lv: 1, on: autoOn });
+      log('☯ 购入法宝「' + def.name + '」（' + def.rarity + '）' + (autoOn ? '，已自动装入法宝槽！' : '，已收入乾坤袋。'), 'l-gold');
+      toast('☯ 获得法宝 · ' + def.name);
+    }
+    SFX.wood();
+    save(); render();
+  }
+
+  function rerollArtMarket() {
+    if (S.stones < 12) { toast('灵石不足（需 12 灵石）'); return; }
+    S.stones -= 12;
+    S.flags.artMarket = [];
+    ensureArtMarket();
+    SFX.paper();
+    save(); render();
+  }
+
+  function toggleArtOwned(idx) {
+    var list = artsList(), it = list[idx];
+    if (!it) return;
+    if (it.on) it.on = false;
+    else if (equippedArts().length < artSlots()) it.on = true;
+    else { toast('法宝栏已满，请先卸下一件已装备的法宝'); return; }
+    SFX.click();
+    save(); render();
+  }
+
+  function sellArtOwned(idx) {
+    var list = artsList(), it = list[idx];
+    if (!it) return;
+    var def = artDef(it.id);
+    if (!def) return;
+    var refund = Math.max(10, Math.round(def.cost * (it.lv || 1) * 0.6));
+    S.stones += refund;
+    list.splice(idx, 1);
+    log('售出了一件「' + def.name + '」（' + (it.lv || 1) + '星），换回灵石 +' + refund + '。', 'l-sys');
+    save(); render();
+  }
+
+  function expandArtSlot() {
+    var cur = S.flags.artSlotLv || 0;
+    if (cur >= DATA.ART_SLOT_COSTS.length) { toast('法宝栏位已扩至上限 6 格'); return; }
+    var cost = DATA.ART_SLOT_COSTS[cur];
+    if (S.stones < cost) { toast('灵石不足（需 ' + cost + ' 灵石）'); return; }
+    S.stones -= cost;
+    S.flags.artSlotLv = cur + 1;
+    log('☯ 乾坤宝匣扩容成功！随身法宝栏位增至 ' + artSlots() + ' 格。', 'l-gold');
+    SFX.wood(); save(); render();
+  }
+
+  /* ---------------- 道念参悟与秘制丹膳 ---------------- */
+  function startThought(id) {
+    if (thoughtDone(id)) return;
+    if (S.flags.thoughtActive) { toast('已有一道念在参悟中，先把它参透吧'); return; }
+    var t = DATA.THOUGHTS.find(function (x) { return x.id === id; });
+    if (!t) return;
+    if ((S.personality[t.pKey] || 0) < t.needP) { toast('性情「' + t.pName + '」不足 ' + t.needP + '（当前 ' + (S.personality[t.pKey] || 0) + '）'); return; }
+    S.flags.thoughtActive = id;
+    S.flags.thoughtStartTotal = S.total;
+    log('🧘 道念初生！你开始参悟「' + t.name + '」，亲手送满 ' + t.needOrders + ' 单静心体悟。' + t.intro, 'l-evt');
+    toast('入定参悟 · ' + t.name);
+    save(); render();
+  }
+
+  function matsBag() {
+    S.flags.mats = S.flags.mats || {};
+    var m = S.flags.mats;
+    if (m.herb === undefined) m.herb = 0;
+    if (m.water === undefined) m.water = 0;
+    if (m.fruit === undefined) m.fruit = 0;
+    return m;
+  }
+
+  function buyMatPack() {
+    if (S.stones < 20) { toast('灵石不足（需 20 灵石）'); return; }
+    S.stones -= 20;
+    var keys = ['herb', 'water', 'fruit'], m = matsBag(), got = [];
+    for (var i = 0; i < 3; i++) {
+      var k = pick(keys); m[k]++; got.push(DATA.MATS[k].name);
+    }
+    log('购得灵材小包：' + got.join('、') + '。可在「修炼」页的秘制小灶炼丹膳。', 'l-good');
+    SFX.click(); save(); render();
+  }
+
+  function brewDish(id) {
+    var def = (DATA.BREWS || []).find(function (x) { return x.id === id; });
+    if (!def) return;
+    var m = matsBag();
+    for (var k in def.need) {
+      if ((m[k] || 0) < def.need[k]) { toast('材料不足：需要 ' + DATA.MATS[k].name + ' ×' + def.need[k]); return; }
+    }
+    for (var k2 in def.need) m[k2] -= def.need[k2];
+    S.flags.brewed = S.flags.brewed || {};
+    S.flags.brewed[id] = (S.flags.brewed[id] || 0) + 1;
+    log('🍲 秘制小灶炼成「' + def.name + '」一碟！可点击下方服用装入下一趟差事。', 'l-gold');
+    SFX.wood(); save(); render();
+  }
+
+  function drinkBrew(id) {
+    S.flags.brewed = S.flags.brewed || {};
+    if ((S.flags.brewed[id] || 0) <= 0) { toast('丹囊中暂无这份秘制丹膳，先去小灶炼制'); return; }
+    S.flags.brewed[id]--;
+    if (id === 'storm') {
+      S.flags.brewStorm = (S.flags.brewStorm || 0) + 1;
+      log('服下「暴气灵散」：下一单配送脚力暴涨，预计耗时 -12%！', 'l-good');
+    } else if (id === 'ice') {
+      S.flags.brewIce = (S.flags.brewIce || 0) + 1;
+      log('服下「冰心玉露糕」：下一单路途自然餐损减半！', 'l-good');
+    } else if (id === 'wake') {
+      if (delivery) {
+        delivery.mana = maxMana();
+        delivery.cds = {};
+        log('喝下「醒神灵露茶」：灵力瞬间回满，所有神通冷却尽散！', 'l-gold');
+        SFX.wood(); save(); render();
+        toast('灵力回满 · 神通就绪');
+        return;
+      } else {
+        S.flags.brewWake = (S.flags.brewWake || 0) + 1;
+        log('饮下「醒神灵露茶」：下一单开局自动裹上一层餐品护盾！', 'l-good');
+      }
+    }
+    SFX.wood(); save(); render();
+  }
+
+  function runFixedResult(res) {
+    eff(res);
+    SFX.wood();
+    showResultInModal(res.log || '一切如常。', 'r-gold', '继续赶路', null);
+    save(); render();
+  }
+
   function buyFlag() {
     if (flagLv() >= 15) { toast('镖旗工装已臻化境（满级）'); return; }
     var c = flagCost();
@@ -2277,12 +2585,15 @@
     }
     var html = '';
     var rate = goodRate();
-    if (endingAvailable('demon')) {
-      html += '<article class="order special demon-invite"><span class="o-seal">邀</span>' +
-        '<div class="o-head"><span class="o-name">魔尊的邀约 · 深夜食堂</span><span class="o-area">隐藏结局 · 由你决定何时赴约</span></div>' +
-        '<div class="o-body">魔尊托人捎来一句话：「今夜，本尊在魔宫备了一桌酒，等一位故人。」</div>' +
-        '<div class="o-note">' + ((S.flags.demonLore || 0) >= 3 ? '你已听过他三千年的往事——这一趟赴约，或许有不一样的团圆。' : '你可以现在赴约（达成结局），也可以先把手头的事做完，随时回来。') + '</div>' +
-        '<div class="o-foot"><div class="o-meta"><span>结局卡 · 不自动触发</span></div><button class="btn primary o-btn" data-ending="demon">应邀赴宴</button></div></article>';
+    var readyEnds = ['home', 'tycoon', 'ascend', 'demon'].filter(function (eid) { return endingAvailable(eid); });
+    if (readyEnds.length) {
+      html += '<article class="order special foil-card"><span class="o-seal">缘</span>' +
+        '<div class="o-head"><span class="o-name">结局机缘 · 已可证道</span><span class="o-area">可达成结局 ' + readyEnds.length + ' 个 · 由你决定何时收官</span></div>' +
+        '<div class="o-body small">天道已认可你这一世的修行成果。你可以择一达成，也可以继续游历，把更多结局与故事收入囊中。</div>' +
+        '<div class="end-btns">' + readyEnds.map(function (eid) {
+          var ed = DATA.ENDINGS.find(function (x) { return x.id === eid; });
+          return '<button class="btn o-btn" data-ending="' + eid + '" title="' + esc(ed.need) + '">证 · ' + esc(ed.name.split(' · ')[1] || ed.name) + '</button>';
+        }).join('') + '</div></article>';
     }
     var advId = availableAdventure();
     if (advId && DATA.CHAINS && DATA.CHAINS[advId]) {
@@ -2417,6 +2728,23 @@
         '</div>';
     });
 
+    // 法宝行市（随机上架 3 件，买重复自动升星）
+    ensureArtMarket();
+    html += '<div class="sec-title">法宝行市<span class="muted small">　装备于「修炼」页法宝槽 · 买重复自动升星（最高 3 星）</span></div>';
+    (S.flags.artMarket || []).forEach(function (aid) {
+      var d = artDef(aid); if (!d) return;
+      var own = artOwnedObj(aid);
+      var price = own ? Math.round(d.cost * 1.2 * (own.lv || 1)) : d.cost;
+      var statusTxt = own ? ('已有 ' + own.lv + ' 星 · 可升 ' + (own.lv + 1) + ' 星') : '未拥有 · 首次购买';
+      html += '<div class="item art-item rar-' + d.rarity + '"><div class="i-info"><div class="i-name"><span class="art-ico">' + d.ico + '</span>' + d.name +
+        '<span class="art-rar">' + d.rarity + ' · ' + d.tag + '</span><span class="lv">' + statusTxt + '</span></div>' +
+        '<div class="i-desc">' + d.desc + '</div></div>' +
+        (own && own.lv >= 3 ? '<button class="btn" disabled>已圆满</button>' : '<button class="btn' + (own ? '' : ' primary') + '" data-buyart="' + d.id + '">' + (own ? '升星 ' : '') + price + ' 灵石</button>') + '</div>';
+    });
+    html += '<div class="row-btns">' +
+      '<button class="btn" data-art-reroll="1">换一批法宝摊位（-12 灵石）</button>' +
+      '<button class="btn" data-matpack="1">买灵材小包（-20 灵石 · 3 份灵材）</button></div>';
+
     html += '<div class="sec-title">雇佣骑手与镖旗工装（自动配送 · 离线也跑单）</div>';
     var fLv = flagLv();
     html += '<div class="item"><div class="i-info"><div class="i-name">镖旗与骑手工装<span class="lv">Lv.' + fLv + '/15 · 全队效率 +' + (fLv * 6) + '%</span></div>' +
@@ -2432,6 +2760,13 @@
       (full ? '<button class="btn" disabled>已满员</button>'
         : '<button class="btn" data-rider="1">' + riderCost() + ' 灵石</button>') +
       '</div>';
+    var curAr = S.flags.autoRoute || 0;
+    html += '<div class="item"><div class="i-info"><div class="i-name">商路派驻<span class="lv">决定小弟跑哪条线 · 挂机也能带回灵材</span></div>' +
+      '<div class="i-desc">民生线：标准报酬，每 6 单带回灵果 ｜ 贡品线：报酬 +20%，不带材料 ｜ 探秘线：报酬 -15%，每 4 单带回灵草/灵泉。可在修炼页把灵材炼成秘制丹膳。</div></div>' +
+      '<div class="row-btns" style="margin:0;flex:none;flex-wrap:nowrap">' +
+      '<button class="btn' + (curAr === 0 ? ' primary' : '') + '" data-autoroute="0">民生</button>' +
+      '<button class="btn' + (curAr === 1 ? ' primary' : '') + '" data-autoroute="1">贡品</button>' +
+      '<button class="btn' + (curAr === 2 ? ' primary' : '') + '" data-autoroute="2">探秘</button></div></div>';
     DATA.DISPATCH.forEach(function (dsp, i) {
       var owned = S.dispatch > i;
       var needPrev = S.dispatch < i;
@@ -2519,7 +2854,77 @@
     var lv = level();
     var raw = rawLevel();
     var next = raw < DATA.LEVELS.length ? DATA.LEVELS[raw] : null;
-    var html = '<div class="sec-title">功德祈福<span class="muted small">　功德 ' + S.merit + ' / 1000 飞升线</span></div>' +
+    var html = '';
+
+    // ── 随身法宝构筑区 ──
+    var eqN = equippedArts().length, slotsN = artSlots();
+    html += '<div class="sec-title">随身法宝 · 构筑<span class="muted small">　已装 ' + eqN + ' / ' + slotsN + ' 槽（槽位满时可卸换或存乾坤袋）</span></div>';
+    html += '<div class="pray-tip">法宝与符箓是你这一世的跑单 Build：自由搭配连击、小费、护盾、神通或风险流派。法宝的效果会在送达时的「算盘结算回执」里逐个跳出来！商铺「法宝行市」可购买与升星。</div>';
+    if (slotsN < 6) {
+      var slCost = DATA.ART_SLOT_COSTS[S.flags.artSlotLv || 0];
+      html += '<div class="row-btns"><button class="btn" data-artslot="1">扩充宝匣栏位（' + slotsN + ' → ' + (slotsN + 1) + ' 格，-' + slCost + ' 灵石）</button></div>';
+    }
+    var ownList = artsList();
+    var eqRows = '', bagRows = '';
+    ownList.forEach(function (it, idx) {
+      var d = artDef(it.id); if (!d) return;
+      var refund = Math.max(10, Math.round(d.cost * (it.lv || 1) * 0.6));
+      var mixNote = (it.id !== 'hundun' && artBaseLv('hundun') > 0) ? ' · 受混元珠 +' + Math.round(15 * artBaseLv('hundun')) + '% 加成中' : '';
+      var rowHtml = '<div class="item art-item rar-' + d.rarity + '"><div class="i-info"><div class="i-name"><span class="art-ico">' + d.ico + '</span>' + d.name +
+        '<span class="art-rar">' + d.rarity + ' · ' + d.tag + '</span><span class="lv">' + '★'.repeat(it.lv || 1) + '</span></div>' +
+        '<div class="i-desc">' + d.desc + (mixNote ? '<b class="gold">' + mixNote + '</b>' : '') + '</div></div>' +
+        '<div class="row-btns" style="margin:0;flex:none;gap:6px;flex-wrap:nowrap">' +
+        '<button class="btn" data-arttoggle="' + idx + '">' + (it.on ? '卸下' : '装备') + '</button>' +
+        '<button class="btn" data-artsell="' + idx + '" data-tip="出售此法宝可立即回收灵石">+' + refund + '</button></div></div>';
+      if (it.on) eqRows += rowHtml; else bagRows += rowHtml;
+    });
+    if (!ownList.length) {
+      html += '<div class="paper-note">你的法宝槽空空如也。去「商铺 → 法宝行市」淘几件法宝与符箓，搭一套属于你的跑单流派吧！</div>';
+    } else {
+      html += '<div class="sub-h">已装备（战斗中生效）</div>' + (eqRows || '<div class="muted small" style="padding:4px 0 8px">当前没有装备中的法宝。</div>');
+      if (bagRows) html += '<div class="sub-h">乾坤袋（备用未装备）</div>' + bagRows;
+    }
+
+    // ── 道念参悟（思维阁） ──
+    html += '<div class="sec-title">道念参悟 · 思维阁<span class="muted small">　性情驱动 · 亲手送单悟道</span></div>';
+    var ps = S.personality || {};
+    html += '<div class="muted small" style="margin-bottom:8px">当前性情：仁善 ' + (ps.kindness || 0) + ' · 冒险 ' + (ps.adventure || 0) + ' · 精明 ' + (ps.business || 0) + ' · 谨慎 ' + (ps.cautious || 0) +
+      '<br>（性情由你在途中事件的选择与常走的路线决定：善举涨仁善，冒险近路涨冒险，经商交易涨精明，稳妥慢行涨谨慎）</div>';
+    (DATA.THOUGHTS || []).forEach(function (t) {
+      var done = thoughtDone(t.id);
+      var active = S.flags.thoughtActive === t.id;
+      var pVal = ps[t.pKey] || 0;
+      if (done) {
+        html += '<div class="item owned"><div class="i-info"><div class="i-name">' + t.name + '<span class="lv">已悟道</span></div><div class="i-desc">' + t.perk + '</div></div><button class="btn" disabled>已圆满</button></div>';
+      } else if (active) {
+        var prog = clamp(S.total - (S.flags.thoughtStartTotal || 0), 0, t.needOrders);
+        html += '<div class="item"><div class="i-info"><div class="i-name">' + t.name + '<span class="lv">参悟中 ' + prog + '/' + t.needOrders + ' 单</span></div>' +
+          '<div class="i-desc">亲手送满 ' + t.needOrders + ' 单即可悟道。悟道可得：' + t.perk + '</div><div class="mini-bar" style="margin-top:6px"><i style="width:' + (prog / t.needOrders * 100) + '%"></i></div></div>' +
+          '<button class="btn" disabled>静心体悟中</button></div>';
+      } else {
+        var canStart = !S.flags.thoughtActive && pVal >= t.needP;
+        html += '<div class="item"><div class="i-info"><div class="i-name">' + t.name + '<span class="lv">需' + t.pName + ' ≥' + t.needP + '（当前 ' + pVal + '）</span></div>' +
+          '<div class="i-desc">' + t.intro + '<br><b>悟道神通：</b>' + t.perk + '</div></div>' +
+          '<button class="btn' + (canStart ? ' primary' : '') + '" data-thought="' + t.id + '"' + (canStart ? '' : ' disabled') + '>入定参悟</button></div>';
+      }
+    });
+
+    // ── 秘制小灶（丹膳） ──
+    var mb = matsBag();
+    html += '<div class="sec-title">秘制小灶 · 灵材丹膳<span class="muted small">　灵草 ' + mb.herb + ' · 灵泉 ' + mb.water + ' · 灵果 ' + mb.fruit + '</span></div>';
+    html += '<div class="pray-tip">途中抉择有概率顺手采得灵材；商铺可买灵材小包，挂机小弟走「民生/探秘」商路也会带回材料。炼成丹膳后点击「服用」装入下一单差事！</div>';
+    (DATA.BREWS || []).forEach(function (b) {
+      var needStr = Object.keys(b.need).map(function (k) { return DATA.MATS[k].name + '×' + b.need[k]; }).join(' + ');
+      var canB = Object.keys(b.need).every(function (k) { return (mb[k] || 0) >= b.need[k]; });
+      var stock = (S.flags.brewed && S.flags.brewed[b.id]) || 0;
+      html += '<div class="item"><div class="i-info"><div class="i-name"><span class="art-ico">' + b.ico + '</span>' + b.name + '<span class="lv">配方：' + needStr + '</span></div>' +
+        '<div class="i-desc">' + b.desc + '</div></div>' +
+        '<div class="row-btns" style="margin:0;flex:none;flex-wrap:nowrap;gap:6px">' +
+        '<button class="btn" data-brew="' + b.id + '"' + (canB ? '' : ' disabled') + '>炼制</button>' +
+        '<button class="btn' + (stock > 0 ? ' primary' : '') + '" data-drink="' + b.id + '"' + (stock > 0 ? '' : ' disabled') + '>服用(' + stock + ')</button></div></div>';
+    });
+
+    html += '<div class="sec-title">功德祈福<span class="muted small">　功德 ' + S.merit + ' / 1000 飞升线</span></div>' +
       '<div class="pray-tip">向城隍庙捐功德求一道庇佑。注意：祈福消耗的是当前功德，会推迟「功德满 1000」飞升结局的进度——请量力取舍。</div>';
     S.flags.prayCd = S.flags.prayCd || {};
     (DATA.PRAYERS || []).forEach(function (pr) {
@@ -2717,7 +3122,7 @@
       '<div class="sec-title">危险区</div>' +
       '<div class="row-btns"><button class="btn danger" id="btnReset">🗑️ 删除存档重新开始</button></div>' +
       '<div class="sec-title">关于</div>' +
-      '<div class="muted small">《我在修仙界送外卖》v2.7.0 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
+      '<div class="muted small">《我在修仙界送外卖》v2.8.0 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
       '题材：修仙 × 外卖 · 玩法：择路配送 + 神通操作 + 情报事件 + 人脉经营 + 因果链 + 轮回天赋 + 多结局</div>';
   }
 
@@ -2754,12 +3159,15 @@
 
     if (delivery) {
       // 灵力回复（弹窗时也回复）
-      delivery.mana = clamp(delivery.mana + (homeLv('spring') >= 1 ? 5 : 4) * dt, 0, maxMana());
+      delivery.mana = clamp(delivery.mana + ((homeLv('spring') >= 1 ? 5 : 4) + 0.8 * artLv('yangjian')) * dt, 0, maxMana());
       if (!modalOpen) {
         var d = delivery;
         if (!d.safeMode) {
           var ftNow = foodTrait(d.order.food);
           var ftDecay = ftNow ? (ftNow.id === 'soup' ? 1.15 : ftNow.id === 'cold' ? 0.8 : 1) : 1;
+          ftDecay *= (1 + 0.3 * artLv('chihun'));
+          if (d.ice) ftDecay *= 0.5;
+          if (thoughtDone('calm')) ftDecay *= 0.88;
           var stoveMul = homeLv('warmStove') >= 1 ? (1 - 0.08 * homeLv('warmStove')) : 1;
           if (homeLv('warmStove') >= 3 && ftNow && ftNow.id === 'soup') ftDecay = 1; // 暖灶3级抵消汤水易洒
           d.integrity = clamp(d.integrity - 0.22 * dt * difficulty().decayMul * (1 + 0.03 * Math.max(0, level() - 4)) * (1 - 0.25 * S.box.warm) * (d.pill ? 0.5 : 1) * ftDecay * stoveMul, 0, 100);
@@ -2805,7 +3213,9 @@
       meditateAcc += dt;
       if (meditateAcc >= (hasBuild('洞玄静观流') ? 6 : 8)) {
         meditateAcc = 0;
-        S.merit += (homeLv('spring') >= 3 ? 2 : 1);
+        var mg = (homeLv('spring') >= 3 ? 2 : 1);
+        if (artLv('muyu') > 0 && Math.random() < Math.min(1, 0.15 * artLv('muyu'))) mg += 1;
+        S.merit += mg;
         S.resolve = clamp(S.resolve + 1, 0, 100);
         log('🧘 打坐静修，功德 +1，道心 +1。', 'l-sys');
         questProgress('meditate', 1);
@@ -2852,7 +3262,7 @@
 
   /* ---------------- 事件绑定 ---------------- */
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],[data-biao],#btnSound,[data-home],[data-pray],[data-visit],[data-pill],[data-lore],[data-flag],[data-adventure],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
+    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],[data-biao],#btnSound,[data-buyart],[data-art-reroll],[data-arttoggle],[data-artsell],[data-artslot],[data-thought],[data-brew],[data-drink],[data-matpack],[data-autoroute],[data-home],[data-pray],[data-visit],[data-pill],[data-lore],[data-flag],[data-adventure],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
     if (!t) return;
 
     if (t.classList.contains('tab')) {
@@ -2871,6 +3281,20 @@
     if (t.dataset.rider) { buyRider(); return; }
     if (t.dataset.dispatch) { buyDispatch(parseInt(t.dataset.dispatch, 10)); return; }
     if (t.dataset.biao) { buyBiaoEscort(); return; }
+    if (t.dataset.buyart) { buyArtifact(t.dataset.buyart); return; }
+    if (t.dataset.artReroll) { rerollArtMarket(); return; }
+    if (t.dataset.arttoggle) { toggleArtOwned(parseInt(t.dataset.arttoggle, 10)); return; }
+    if (t.dataset.artsell) { sellArtOwned(parseInt(t.dataset.artsell, 10)); return; }
+    if (t.dataset.artslot) { expandArtSlot(); return; }
+    if (t.dataset.thought) { startThought(t.dataset.thought); return; }
+    if (t.dataset.brew) { brewDish(t.dataset.brew); return; }
+    if (t.dataset.drink) { drinkBrew(t.dataset.drink); return; }
+    if (t.dataset.matpack) { buyMatPack(); return; }
+    if (t.dataset.autoroute !== undefined) {
+      S.flags.autoRoute = parseInt(t.dataset.autoroute, 10);
+      log('商路改道：小弟们改跑「' + ['坊市民生线', '宗门贡品线', '秘境探秘线'][S.flags.autoRoute] + '」。', 'l-sys');
+      save(); render(); return;
+    }
     if (t.dataset.home) { buyHome(t.dataset.home); return; }
     if (t.dataset.pray) { buyPray(t.dataset.pray); return; }
     if (t.dataset.visit) { visitNpc(t.dataset.visit); return; }
@@ -2934,6 +3358,7 @@
           S.arts = Object.assign({ shenfa: 0, hutu: 0, shenshi: 0, guixi: 0, dianjin: 0 }, data.s.arts);
           S.buffs = Object.assign({ speedUntil: 0, safeNext: 0 }, data.s.buffs);
           S.flags = data.s.flags || {};
+          S.artsOwned = data.s.artsOwned || [];
           S.personality = Object.assign({ kindness: 0, adventure: 0, business: 0, cautious: 0 }, data.s.personality);
           S.relationships = data.s.relationships || {};
           META = Object.assign({ marks: 0, talents: {}, name: '', history: [] }, data.meta);
@@ -2971,6 +3396,26 @@
         break;
     }
   });
+
+  /* ---------------- 滚轮隔离：防止滚轮穿透外层网页导致画面偏移 ---------------- */
+  document.addEventListener('wheel', function (e) {
+    var el = e.target;
+    var scroller = null;
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (el.nodeType === 1 && el.scrollHeight > el.clientHeight + 2) {
+        var st = window.getComputedStyle ? window.getComputedStyle(el).overflowY : '';
+        if (st === 'auto' || st === 'scroll') { scroller = el; break; }
+      }
+      el = el.parentNode;
+    }
+    if (!scroller) { e.preventDefault(); return; }
+    var atTop = scroller.scrollTop <= 0;
+    var atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+    if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom)) {
+      // 阻止滚动链继续传给外层 iframe 父页面
+      e.preventDefault();
+    }
+  }, { passive: false });
 
   /* ---------------- 键盘快捷键与桌面手感 ---------------- */
   document.addEventListener('keydown', function (e) {
