@@ -23,6 +23,146 @@
   var pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
+  /* ---------------- 纯代码合成古风音效（零外部音频文件） ---------------- */
+  var SFX = (function () {
+    var ctx = null;
+    var enabled = true;
+    try { enabled = localStorage.getItem('cultexpress_sound') !== 'off'; } catch (e) {}
+    function ac() {
+      if (!enabled) return null;
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!ctx) ctx = new AC();
+        if (ctx && ctx.state === 'suspended' && ctx.resume) ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function beep(freq, dur, type, vol, delay, endFreq) {
+      var c = ac(); if (!c) return;
+      try {
+        var t = c.currentTime + (delay || 0);
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, t);
+        if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol || 0.06, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(t); o.stop(t + dur + 0.03);
+      } catch (e) {}
+    }
+    function noise(dur, vol, freq) {
+      var c = ac(); if (!c || !c.createBuffer) return;
+      try {
+        var len = Math.max(1, Math.floor(c.sampleRate * dur));
+        var buf = c.createBuffer(1, len, c.sampleRate);
+        var d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
+        var src = c.createBufferSource(); src.buffer = buf;
+        var f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1600; f.Q.value = 1.2;
+        var g = c.createGain(); g.gain.value = vol || 0.05;
+        src.connect(f); f.connect(g); g.connect(c.destination);
+        src.start();
+      } catch (e) {}
+    }
+    return {
+      isOn: function () { return enabled; },
+      setOn: function (v) {
+        enabled = !!v;
+        try { localStorage.setItem('cultexpress_sound', enabled ? 'on' : 'off'); } catch (e) {}
+        syncSoundButtons();
+      },
+      toggle: function () { this.setOn(!enabled); if (enabled) this.wood(); return enabled; },
+      paper: function () { noise(0.07, 0.05, 1900); },
+      click: function () { beep(880, 0.05, 'triangle', 0.035); },
+      flip: function () { for (var i = 0; i < 3; i++) beep(1300 + i * 180, 0.045, 'triangle', 0.04, i * 0.065); },
+      coin: function (streak) {
+        var base = 1150 * Math.pow(1.059, Math.min(streak || 0, 10));
+        beep(base, 0.2, 'sine', 0.07, 0);
+        beep(base * 1.5, 0.26, 'sine', 0.05, 0.065);
+      },
+      wood: function () { beep(520, 0.15, 'sine', 0.075, 0, 410); beep(1040, 0.06, 'sine', 0.03, 0); },
+      bad: function () { beep(170, 0.32, 'triangle', 0.08, 0, 78); noise(0.16, 0.04, 380); },
+    };
+  })();
+
+  function syncSoundButtons() {
+    var on = SFX.isOn();
+    var b1 = document.getElementById('btnQuickSound');
+    if (b1) { b1.textContent = on ? '音效·开' : '音效·关'; if (on) b1.classList.remove('off'); else b1.classList.add('off'); }
+    var b2 = document.getElementById('btnSound');
+    if (b2) b2.textContent = on ? '古风音效：开启中（点击关闭）' : '古风音效：已关闭（点击开启）';
+  }
+
+  /* ---------------- 全局宣纸 Tooltip ---------------- */
+  (function () {
+    var tipEl = null, activeTarget = null;
+    function ensure() { tipEl = document.getElementById('tooltip'); return tipEl; }
+    function place(x, y) {
+      if (!tipEl) return;
+      var w = tipEl.offsetWidth || 240, h = tipEl.offsetHeight || 80;
+      var lx = x + 14, ly = y + 14;
+      if (lx + w > window.innerWidth - 8) lx = Math.max(8, x - w - 14);
+      if (ly + h > window.innerHeight - 8) ly = Math.max(8, y - h - 14);
+      tipEl.style.left = lx + 'px'; tipEl.style.top = ly + 'px';
+    }
+    document.addEventListener('pointerover', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+      if (!t) return;
+      var txt = t.getAttribute('data-tip');
+      if (!txt) return;
+      var el = ensure(); if (!el) return;
+      activeTarget = t;
+      el.innerHTML = '<div class="tip-body">' + txt + '</div>';
+      el.classList.remove('hidden');
+      place(e.clientX || 0, e.clientY || 0);
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (tipEl && activeTarget && !tipEl.classList.contains('hidden')) place(e.clientX || 0, e.clientY || 0);
+    });
+    document.addEventListener('pointerout', function (e) {
+      if (!activeTarget) return;
+      var to = e.relatedTarget;
+      if (to && activeTarget.contains && activeTarget.contains(to)) return;
+      if (tipEl) tipEl.classList.add('hidden');
+      activeTarget = null;
+    });
+    document.addEventListener('click', function () {
+      if (tipEl) tipEl.classList.add('hidden');
+      activeTarget = null;
+    }, true);
+  })();
+
+  /* ---------------- 快速打字机（<=220ms 快速书写，点击立即全显） ---------------- */
+  var typeTimer = null;
+  function stopType(fullText) {
+    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    var mt = document.getElementById('modalText');
+    if (mt) {
+      if (fullText !== undefined) mt.textContent = fullText;
+      mt.classList.remove('typing');
+      mt.onclick = null;
+    }
+  }
+  function typeText(mt, text) {
+    stopType();
+    if (!text) { mt.textContent = ''; return; }
+    var total = text.length;
+    var dur = Math.min(220, Math.max(60, total * 0.8));
+    var elapsed = 0, lastLen = 0;
+    mt.classList.add('typing');
+    mt.onclick = function () { stopType(text); };
+    typeTimer = setInterval(function () {
+      elapsed += 20;
+      var ratio = Math.min(1, elapsed / dur);
+      var n = Math.floor(ratio * total);
+      if (n > lastLen) { mt.textContent = text.slice(0, n); lastLen = n; }
+      if (ratio >= 1) stopType(text);
+    }, 20);
+  }
+
   /* ---------------- 状态 ---------------- */
   function freshState(run, legacySpeed, achievements, endings) {
     return {
@@ -720,7 +860,7 @@
     if (res.dl) S.luck = clamp(S.luck + res.dl, 0, 100);
     if (res.dr) S.resolve = clamp(S.resolve + res.dr, 0, 100);
     if (res.log) log(res.log, res.cls || 'l-sys');
-    if (res.instant) setTimeout(function () { if (delivery) finishDelivery(); }, 80);
+    if (res.instant && d) d.instantPending = true;
     return res;
   }
 
@@ -769,7 +909,146 @@
     var res = out.run ? out.run(ctx) : (out.res || {});
     eff(res);
     if (out.good) questProgress('evtgood', 1);
-    return out;
+    return { out: out, log: res.log || '一切如常，继续赶路。', cls: out.bad ? 'r-bad' : (out.good ? 'r-gold' : (res.cls === 'l-bad' ? 'r-bad' : 'r-good')) };
+  }
+
+  function modifierTip(ch, evt) {
+    if (!ch.outs) return esc(ch.hint || '稳妥的选择');
+    var luckF = (0.7 + S.luck / 100).toFixed(2);
+    var badF = (1.3 - S.luck / 150).toFixed(2);
+    var lines = ['<b>' + esc(ch.t) + '</b>', esc(ch.hint || '')];
+    if (ch.outs && ch.outs.length) {
+      lines.push('当前修正明细：');
+      lines.push('· 气运 ' + S.luck + '：吉象权重 ×' + luckF);
+      lines.push('· 气运压制：凶象权重 ×' + badF);
+      if (S.arts.shenshi >= 2) lines.push('· 灵眸 2 级「逢凶化吉」：吉象额外 ×1.25，凶象再降');
+      if (S.flags.beastToken && evt && evt.tags && evt.tags.indexOf('wild') >= 0) lines.push('· 兽王令护佑：灵兽善缘权重 ×1.7');
+    }
+    return lines.filter(Boolean).join('<br>');
+  }
+
+  /* ---------------- 弹窗内检定结果展示（Disco Elysium 式：摇铜钱 → 出结果 → 继续） ---------------- */
+  function showResultInModal(text, cls, btnLabel, onNext, sealChar) {
+    var sealEl = document.getElementById('modalSeal');
+    if (sealEl) sealEl.textContent = sealChar || (cls === 'r-bad' ? '凶' : cls === 'r-gold' ? '吉' : '缘');
+    var box = document.getElementById('modalChoices');
+    box.innerHTML = '';
+    var panel = document.createElement('div');
+    panel.className = 'result-panel';
+    var rt = document.createElement('div');
+    rt.className = 'result-text ' + (cls || 'r-good');
+    rt.textContent = text;
+    panel.appendChild(rt);
+    var b = document.createElement('button');
+    b.className = 'btn primary modal-choice';
+    b.innerHTML = '<span class="choice-body"><span class="choice-title">' + (btnLabel || '继续赶路') + '</span></span><span class="keycap">Space</span>';
+    b.addEventListener('click', function () {
+      SFX.paper();
+      var closeNow = onNext;
+      closeModal();
+      if (closeNow) { closeNow(); }
+      else if (delivery && delivery.instantPending) { delivery.instantPending = false; finishDelivery(); }
+      checkAchievements(); save(); render();
+    });
+    panel.appendChild(b);
+    box.appendChild(panel);
+    setTimeout(function () { b.focus(); }, 20);
+  }
+
+  function runChoiceFlow(chObj, ctx, opts) {
+    opts = opts || {};
+    if (opts.recordEvt) (S.flags.evtLast = S.flags.evtLast || {})[opts.recordEvt] = chObj.t;
+    countDecision();
+    if (chObj.pers) bumpPersonality(chObj.pers, 1);
+    var isWild = !!opts.isWild;
+    var perform = function () {
+      var info = null;
+      if (chObj.outs) info = rollOutcome(chObj, ctx, isWild);
+      else if (chObj.run) { var r = chObj.run(ctx); if (r && r.log) eff(r); info = { log: (r && r.log) || '一切如常，继续赶路。', cls: 'r-good' }; }
+      else info = { log: '一切如常，继续赶路。', cls: 'r-good' };
+      checkAchievements(); save(); render();
+      var cls = info.cls || (info.out && info.out.bad ? 'r-bad' : info.out && info.out.good ? 'r-gold' : 'r-good');
+      if (cls === 'r-bad') SFX.bad(); else SFX.wood();
+      if (opts.onNextStage) {
+        showResultInModal(info.log, cls, '继续探查', function () {
+          if (delivery && delivery.instantPending) { delivery.instantPending = false; closeModal(); finishDelivery(); return; }
+          opts.onNextStage(info.out && info.out.next);
+        });
+      } else {
+        showResultInModal(info.log, cls, '继续赶路', null);
+      }
+    };
+    if (opts.skipDice || !chObj.outs) { perform(); return; }
+    SFX.flip();
+    var box = document.getElementById('modalChoices');
+    box.innerHTML = '<div class="coin-stage"><div class="coins"><div class="coin c1">铜钱</div><div class="coin c2">卦象</div></div><div class="coin-hint">铜钱掷地 · 卦象推演</div></div>';
+    setTimeout(perform, 340);
+  }
+
+  /* ---------------- Balatro 式算盘结单演出 ---------------- */
+  var settleTimers = [];
+  function dismissSettle() {
+    settleTimers.forEach(function (t) { clearTimeout(t); });
+    settleTimers = [];
+    var el = document.getElementById('settleCard');
+    if (el) { el.classList.add('hidden'); el.classList.remove('hide-out'); }
+  }
+  function showSettlement(o, stars, ig, pay, tip, heat) {
+    dismissSettle();
+    var el = document.getElementById('settleCard');
+    if (!el) return;
+    el.classList.remove('hidden');
+    var starHtml = '';
+    for (var i = 0; i < 5; i++) starHtml += '<span data-s="' + i + '">★</span>';
+    var starMul = (0.4 + ig / 160) * (stars >= 4 ? 1.2 : stars === 3 ? 0.9 : 0.6);
+    var lines = [{ label: '基准与路线酬金', val: o.pay, base: true }];
+    lines.push({ label: stars >= 4 ? '好评与完整度加成' : (stars === 3 ? '平庸评价折算' : '差评折损'), val: '×' + starMul.toFixed(2), mult: true });
+    var restMul = payMul() * (1 + Math.min(heat * 0.05, hasBuild('赏金急脚流') ? 0.35 : 0.25)) * difficulty().payMul;
+    if (restMul > 1.005) lines.push({ label: '法宝、连击与难度加成', val: '×' + restMul.toFixed(2), mult: true });
+    if (tip > 0) lines.push({ label: '客人打赏小费', val: '+' + tip, mult: false, green: true });
+
+    var html = '<div class="st-seal">' + (stars >= 4 ? '讫' : stars === 3 ? '平' : '忧') + '</div>' +
+      '<div class="st-head"><span>结单回执 · ' + o.customer + '</span></div>' +
+      '<div class="st-stars">' + starHtml + '</div><div class="st-lines">';
+    lines.forEach(function (l) {
+      html += '<div class="st-line' + (l.base ? ' base' : '') + '"><span>' + l.label + '</span><span class="mult"' + (l.green ? ' style="color:var(--pine)"' : '') + '>' + l.val + '</span></div>';
+    });
+    html += '</div><div class="st-total"><span>实收灵石</span><span class="num" id="settleNum">+' + (pay + tip) + '</span></div>';
+    el.innerHTML = html;
+    el.onclick = function () { SFX.click(); dismissSettle(); };
+
+    var stepMs = 125;
+    for (var s = 0; s < stars; s++) {
+      (function (idx) {
+        settleTimers.push(setTimeout(function () {
+          var sp = el.querySelector('[data-s="' + idx + '"]');
+          if (sp) { sp.className = 'lit'; sp.style.color = 'var(--gold)'; }
+          if (idx === stars - 1 && stars === 5) {
+            SFX.coin(heat);
+            for (var c = 0; c < 12; c++) {
+              var cf = document.createElement('div');
+              cf.className = 'confetti';
+              cf.style.left = (18 + Math.random() * 64) + '%';
+              cf.style.background = c % 2 ? '#d3a24c' : '#b33628';
+              cf.style.animationDelay = (Math.random() * 0.2) + 's';
+              el.appendChild(cf);
+            }
+          }
+        }, 120 + idx * stepMs));
+      })(s);
+    }
+    var lineEls = el.querySelectorAll('.st-line');
+    var baseDelay = 140 + stars * stepMs;
+    for (var k = 0; k < lineEls.length; k++) {
+      (function (le, dly, isLast) {
+        settleTimers.push(setTimeout(function () { le.classList.add('show'); if (isLast) SFX.coin(heat + 2); }, dly));
+      })(lineEls[k], baseDelay + k * 120, k === lineEls.length - 1);
+    }
+    var hideAt = baseDelay + lineEls.length * 120 + 4200;
+    settleTimers.push(setTimeout(function () {
+      el.classList.add('hide-out');
+      settleTimers.push(setTimeout(dismissSettle, 260));
+    }, hideAt));
   }
 
   function triggerEvent() {
@@ -832,19 +1111,21 @@
     if (d.stealth) {
       d.stealth = false;
       countDecision();
-      openModal('🫥 暗中观察',
+      openModal('暗中观察',
         '你隐去身形，远远望见前方——「' + evt.title + '」。\n' + evt.text,
         [
           { t: '悄悄绕开', hint: '耗时 +3s · 安然无恙', run: function () {
             eff({ dt: 3, log: '你隐在暗处等风波平息，悄然绕开了「' + evt.title + '」。', cls: 'l-sys' });
-            closeModal(); save(); render();
+            save(); render();
+            showResultInModal('你隐在暗处，静静看着前方「' + evt.title + '」的风波平息，随后收拢脚步，毫无波澜地绕了过去。（耗时 +3s）', 'r-good', '继续赶路', null);
           } },
           { t: '伺机而动', hint: '赌一把 · 或有旁观者红利', run: function () {
-            var r = Math.random();
-            if (r < 0.4) eff({ ds: rnd(15, 35), log: '你趁乱摸到些好处——「' + evt.title + '」的旁观者红利。', cls: 'l-gold' });
-            else if (r < 0.7) eff({ dr: 3, log: '你静观风波起落，道心微有领悟。', cls: 'l-good' });
-            else eff({ di: -5, log: '你被发现了！仓促脱身，餐箱晃了一下。', cls: 'l-bad' });
-            closeModal(); checkAchievements(); save(); render();
+            var r = Math.random(), txt = '', cls = 'r-good';
+            if (r < 0.4) { var g = rnd(15, 35); eff({ ds: g, log: '你趁乱摸到些好处——「' + evt.title + '」的旁观者红利。', cls: 'l-gold' }); txt = '你趁着他们闹得不可开交，悄悄摸到了些好处——旁观者的红利，灵石 +' + g + '！'; cls = 'r-gold'; }
+            else if (r < 0.7) { eff({ dr: 3, log: '你静观风波起落，道心微有领悟。', cls: 'l-good' }); txt = '你静观这场风波的起落，旁人只道是麻烦，你却看出了几分道理，道心 +3。'; }
+            else { eff({ di: -5, log: '你被发现了！仓促脱身，餐箱晃了一下。', cls: 'l-bad' }); txt = '你看得正入神，却不慎踢到了一颗石子！对方警觉回头，你仓促脱身，餐箱晃了一下。'; cls = 'r-bad'; }
+            SFX.wood(); save(); render();
+            showResultInModal(txt, cls, '继续赶路', null);
           } },
         ]);
       log('🫥 遁影诀生效：你暗中观察了「' + evt.title + '」。', 'l-evt');
@@ -863,17 +1144,9 @@
       .filter(function (ch) { return !ch.cond || ch.cond(ctx); })
       .map(function (ch) {
         return {
-          t: ch.t, hint: ch.hint, tag: oddsTag(ch, revealLv),
+          t: ch.t, hint: ch.hint, tag: oddsTag(ch, revealLv), tip: modifierTip(ch, evt),
           run: function () {
-            countDecision();
-            (S.flags.evtLast = S.flags.evtLast || {})[evt.id] = ch.t;
-            if (ch.pers) bumpPersonality(ch.pers, 1);
-            if (ch.outs) rollOutcome(ch, ctx, !!(evt.tags && evt.tags.indexOf('wild') >= 0));
-            else if (ch.run) { var res = ch.run(ctx); if (res) eff(res); }
-            closeModal();
-            checkAchievements();
-            save();
-            render();
+            runChoiceFlow(ch, ctx, { recordEvt: evt.id, isWild: !!(evt.tags && evt.tags.indexOf('wild') >= 0) });
           },
         };
       });
@@ -893,14 +1166,17 @@
           S.resolve -= cost;
           if ((S.flags.lotusDodges || 0) > 0) S.flags.lotusDodges--;
           else S.flags.dodges = (S.flags.dodges || 0) + 1;
-          if (Math.random() * 100 < dc) {
+          var ok = Math.random() * 100 < dc;
+          if (ok) {
             eff({ dt: 4, log: '灵眸微光一闪，你提前绕开了这场麻烦（道心 -' + cost + '）。', cls: 'l-good' });
+            SFX.wood();
+            showResultInModal('灵眸微光一闪，你看穿了对方的意图，提前绕开了这场麻烦。（道心 -' + cost + '）', 'r-good', '继续赶路', null);
           } else {
             eff({ di: -5, log: '灵眸被识破！对方冷笑：「雕虫小技。」（道心 -' + cost + '）', cls: 'l-bad' });
+            SFX.bad();
+            showResultInModal('灵眸被识破！对方冷笑一声：「雕虫小技，也敢班门弄斧？」你只得狼狈退回原路，餐箱晃了一下。（道心 -' + cost + '）', 'r-bad', '继续赶路', null);
           }
-          closeModal();
-          save();
-          render();
+          save(); render();
         },
       });
     }
@@ -922,7 +1198,12 @@
       var found = null;
       choices.forEach(function (c) { if (c.t === lastT && !c.disabled && !found && !c.t.includes('灵眸绕路')) found = c; });
       if (found) {
-        choices.unshift({ t: '速办 · 沿用上次抉择', hint: '故事已熟，不必重读——直接按「' + lastT + '」处理', tag: found.tag, routine: true, run: found.run });
+        var origChoice = null;
+        evt.choices.forEach(function (oc) { if (oc.t === found.t) origChoice = oc; });
+        choices.unshift({ t: '速办 · 沿用上次抉择', hint: '故事已熟，不必重读——直接按「' + lastT + '」处理', tag: found.tag, routine: true, run: function () {
+          if (origChoice) runChoiceFlow(origChoice, ctx, { recordEvt: evt.id, isWild: !!(evt.tags && evt.tags.indexOf('wild') >= 0), skipDice: true });
+          else found.run();
+        } });
       }
     }
     openModal(evt.title, evtText, choices, { seal: '险' });
@@ -1105,6 +1386,7 @@
     if (o.area >= 3) unlockAch('area4');
     if (o.area >= 4) unlockAch('area5');
 
+    showSettlement(o, stars, ig, pay, tip, S.flags.heat || 0);
     guideAdvance('deliver');
     refillOrders();
 
@@ -1458,32 +1740,19 @@
     var ctx = { s: S, order: delivery.order, eff: eff };
     S.__lv = level();
 
-    function advanceWithOut(chObj, isWild) {
-      countDecision();
-      if (chObj.pers) bumpPersonality(chObj.pers, 1);
-      if (chObj.outs) {
-        var outs = chObj.outs;
-        var ws = calcOutWeights(outs, isWild);
-        var sum = ws.reduce(function (a, b) { return a + b; }, 0);
-        var r = Math.random() * sum, out = outs[outs.length - 1];
-        for (var i = 0; i < outs.length; i++) { r -= ws[i]; if (r <= 0) { out = outs[i]; break; } }
-        if (out.set) Object.keys(out.set).forEach(function (k) { S.flags[k] = out.set[k]; });
-        if (out.rel) gainTrust(out.rel.id, out.rel.n);
-        var res = out.run ? out.run(ctx) : (out.res || {});
-        eff(res);
-        if (out.good) questProgress('evtgood', 1);
-        if (out.next) {
-          delivery.chainNext = out.next;
-          save(); render();
-          openChainStage(chainId, out.next);
-          return;
-        }
-      } else if (chObj.run) {
-        var r2 = chObj.run(ctx); if (r2) eff(r2);
-      }
-      delivery.chainNext = null;
-      closeModal();
-      checkAchievements(); save(); render();
+    function advanceWithOut(chObj) {
+      runChoiceFlow(chObj, ctx, {
+        onNextStage: function (nextId) {
+          if (nextId) {
+            if (delivery) delivery.chainNext = nextId;
+            save(); render();
+            openChainStage(chainId, nextId);
+          } else {
+            if (delivery) delivery.chainNext = null;
+            closeModal(); save(); render();
+          }
+        },
+      });
     }
 
     var revealLv = (delivery.foresight || S.arts.shenshi >= 3) ? 3 : (S.arts.shenshi >= 1 ? 1 : 0);
@@ -1492,7 +1761,8 @@
       .map(function (chObj) {
         return {
           t: chObj.t, hint: chObj.hint, tag: oddsTag(chObj, revealLv),
-          run: function () { advanceWithOut(chObj, false); },
+          t: chObj.t, hint: chObj.hint, tag: oddsTag(chObj, revealLv), tip: modifierTip(chObj, null),
+          run: function () { advanceWithOut(chObj); },
         };
       });
 
@@ -1705,12 +1975,14 @@
 
   /* ---------------- 弹窗 ---------------- */
   function openModal(title, text, choices, opts) {
+    dismissSettle();
     modalOpen = true;
     if (delivery && !delivery.pauseStart) delivery.pauseStart = Date.now();
     $('#modalTitle').textContent = title;
+    stopType();
     var mt = $('#modalText');
-    mt.textContent = text;
     if (opts && opts.input) {
+      mt.textContent = text;
       mt.appendChild(document.createElement('br'));
       var inp = document.createElement('input');
       inp.id = 'modalInput';
@@ -1720,6 +1992,8 @@
       inp.value = opts.input.value || '';
       mt.appendChild(inp);
       setTimeout(function () { inp.focus(); }, 60);
+    } else {
+      typeText(mt, text);
     }
     var sealEl = $('#modalSeal');
     if (sealEl) {
@@ -1738,13 +2012,18 @@
       var b = document.createElement('button');
       b.className = 'btn modal-choice' + (ch.routine ? ' routine-btn' : '');
       if (ch.disabled) b.disabled = true;
+      if (ch.tip) b.setAttribute('data-tip', ch.tip);
       var inner = '<span class="choice-key">' + (idx < keys.length ? keys[idx] : (idx + 1)) + '</span><span class="choice-body">' +
         '<span class="choice-title">' + esc(ch.t) + '</span>';
       if (ch.tag) inner += '<span class="odds-pill">' + esc(ch.tag) + '</span>';
       if (ch.hint) inner += '<span class="hint">' + esc(ch.hint) + '</span>';
-      inner += '</span>';
+      inner += '</span><span class="keycap">' + (idx + 1) + '</span>';
       b.innerHTML = inner;
-      b.addEventListener('click', ch.run);
+      b.addEventListener('click', function (ev) {
+        if (b.disabled) return;
+        if (ev) ev.stopPropagation();
+        ch.run();
+      });
       box.appendChild(b);
     });
     $('#modalMask').classList.remove('hidden');
@@ -1824,11 +2103,37 @@
     $('#stLuck').textContent = S.luck;
     $('#stResolve').textContent = S.resolve;
     $('#runTag').textContent = (META.name ? META.name + (S.run > 1 ? ' · ' : '') : '') + (S.run > 1 ? '第 ' + S.run + ' 世' : '');
+    var sn = document.getElementById('sideName');
+    if (sn) sn.textContent = displayName();
+    var eb = document.getElementById('sideExpBar'), et = document.getElementById('sideExpText');
+    if (eb || et) {
+      var rawLv = rawLevel();
+      var curBase = DATA.LEVELS[rawLv - 1] ? DATA.LEVELS[rawLv - 1].exp : 0;
+      var nextDef = DATA.LEVELS[rawLv] || null;
+      var pct = nextDef ? clamp((S.exp - curBase) / Math.max(1, nextDef.exp - curBase) * 100, 0, 100) : 100;
+      if (eb) eb.style.width = pct + '%';
+      if (et) et.textContent = '修为 ' + S.exp + (nextDef ? ' / ' + nextDef.exp : ' · 已臻化境');
+    }
+    var lb = document.getElementById('barLuckSide'), rb = document.getElementById('barResolveSide');
+    if (lb) lb.style.width = S.luck + '%';
+    if (rb) rb.style.width = S.resolve + '%';
+    var sg = document.getElementById('sideGear');
+    if (sg) sg.innerHTML = '<div class="g-row"><span>坐骑速度</span><b>' + speed().toFixed(2) + 'x</b></div>' +
+      '<div class="g-row"><span>保温结界</span><b>' + S.box.warm + '/3</b></div>' +
+      '<div class="g-row"><span>定餐禁制</span><b>' + S.box.seal + '/3</b></div>' +
+      '<div class="g-row"><span>乾坤扩容</span><b>' + S.box.space + '/3</b></div>' +
+      ((S.flags.beastToken ? '<div class="g-row"><span class="pine">信物</span><b>兽王令</b></div>' : ''));
+    // 灵石数值变化时轻微回弹
+    var stNow = S.stones;
+    if (renderStats._lastSt !== undefined && renderStats._lastSt !== stNow) {
+      st.classList.remove('bump'); void st.offsetWidth; st.classList.add('bump');
+    }
+    renderStats._lastSt = stNow;
   }
 
   function renderBanner() {
     var b = $('#banner');
-    if (!delivery) { b.classList.add('hidden'); renderSkills(); return; }
+    if (!delivery) { b.classList.add('hidden'); renderBanner._lastTicks = null; renderSkills(); return; }
     b.classList.remove('hidden');
     var o = delivery.order;
     var el = elapsed(delivery);
@@ -1844,6 +2149,17 @@
     var t = $('#txtTime');
     t.textContent = left >= 0 ? '剩 ' + left + 's' : '超时 ' + (-left) + 's';
     t.className = 'bar-num' + (left < 0 ? ' late' : '');
+    var rr = document.getElementById('roadRunner');
+    if (rr) rr.style.left = Math.min(95, prog * 0.88) + '%';
+    var rt = document.getElementById('roadTicks');
+    if (rt) {
+      var thtml = '';
+      delivery.events.forEach(function (efPos, idx) {
+        var cls = idx < delivery.fired ? 'done' : 'pending';
+        thtml += '<span class="road-tick ' + cls + '" style="left:' + (efPos * 88) + '%"></span>';
+      });
+      if (renderBanner._lastTicks !== thtml) { rt.innerHTML = thtml; renderBanner._lastTicks = thtml; }
+    }
     renderSkills();
   }
 
@@ -1971,7 +2287,7 @@
     var advId = availableAdventure();
     if (advId && DATA.CHAINS && DATA.CHAINS[advId]) {
       var advO = getAdventureOrder(advId), advC = DATA.CHAINS[advId];
-      html += '<article class="order special adv-order"><span class="o-seal">奇</span>' +
+      html += '<article class="order special adv-order foil-card"><span class="o-seal">奇</span>' +
         '<div class="o-head"><span class="o-name">奇遇委托 · ' + advC.name + '</span><span class="o-area">多幕连环奇遇 · 报酬 ×1.6</span></div>' +
         '<div class="o-body"><span class="o-food">' + DATA.AREAS[advO.area].name + '方向 · 特殊差事</span></div>' +
         '<div class="o-note">' + advC.note + '</div>' +
@@ -1991,7 +2307,7 @@
       var sealTxt = o.trial ? '试' : o.special === 'demon' ? '魔' : o.special === 'rush' ? '急' : o.special === 'bigshot' ? '约' : o.special === 'biaolian' ? '镖' : o.special === 'demonfavor' ? '赏' : o.regular ? '熟' : o.npc ? '友' : '';
       var sealHtml = sealTxt ? '<span class="o-seal">' + sealTxt + '</span>' : '';
       var tagHtml = ft ? '<span class="food-tag" title="' + esc(ft.name + '：' + ft.desc) + '">' + ft.tag + ' · ' + ft.name + '</span>' : '';
-      html += '<article class="order' + (o.trial ? ' trial' : o.special ? ' special' : '') + '">' + sealHtml +
+      html += '<article class="order' + (o.trial ? ' trial' : o.special ? ' special foil-card' : '') + '">' + sealHtml +
         '<div class="o-head"><span class="o-name">' + esc(o.customer) + '</span>' +
         '<span class="o-area">' + DATA.AREAS[o.area].name + ' · 距此 ' + DATA.AREAS[o.area].dist + ' 程</span></div>' +
         '<div class="o-body"><span class="o-food">' + esc(o.food) + '</span>' + tagHtml + '</div>' +
@@ -2389,8 +2705,10 @@
       '<div class="row-btns"><button class="btn" id="btnExport">📤 导出存档</button>' +
       '<button class="btn" id="btnImport">📥 导入存档</button></div>' +
       '<textarea id="saveBox" placeholder="存档码会出现在这里；粘贴存档码后点「导入存档」"></textarea>' +
-      '<div class="sec-title">玩法</div>' +
-      '<div class="row-btns"><button class="btn" id="btnHelp">📖 玩法说明</button></div>' +
+      '<div class="sec-title">音效与操作</div>' +
+      '<div class="row-btns"><button class="btn" id="btnSound">' + (SFX.isOn() ? '古风音效：开启中（点击关闭）' : '古风音效：已关闭（点击开启）') + '</button>' +
+      '<button class="btn" id="btnHelp">📖 玩法说明</button></div>' +
+      '<div class="pray-tip" style="margin-top:4px">键盘快捷键（独立游戏操作手感）：<br>· 弹窗抉择时按 <b>1 ~ 9</b> 直接选择对应选项；<b>Space</b> 跳过文字/继续赶路；<b>Esc</b> 取消择路。<br>· 平时按 <b>Q / W / E / R / T</b> 切换「接单 / 商铺 / 修炼 / 图鉴 / 设置」。<br>· 鼠标悬停在数值、卦象概率标签或法宝名上，可查看加成来源与词条解释。</div>' +
       '<div class="sec-title">难度</div>' +
       '<div class="muted small">当前：' + difficulty().ico + ' ' + difficulty().name + '——' + difficulty().desc + '</div>' +
       '<div class="row-btns">' + DATA.DIFFICULTIES.map(function (d) {
@@ -2399,7 +2717,7 @@
       '<div class="sec-title">危险区</div>' +
       '<div class="row-btns"><button class="btn danger" id="btnReset">🗑️ 删除存档重新开始</button></div>' +
       '<div class="sec-title">关于</div>' +
-      '<div class="muted small">《我在修仙界送外卖》v2.6.0 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
+      '<div class="muted small">《我在修仙界送外卖》v2.7.0 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
       '题材：修仙 × 外卖 · 玩法：择路配送 + 神通操作 + 情报事件 + 人脉经营 + 因果链 + 轮回天赋 + 多结局</div>';
   }
 
@@ -2534,7 +2852,7 @@
 
   /* ---------------- 事件绑定 ---------------- */
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],[data-biao],[data-home],[data-pray],[data-visit],[data-pill],[data-lore],[data-flag],[data-adventure],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
+    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],[data-biao],#btnSound,[data-home],[data-pray],[data-visit],[data-pill],[data-lore],[data-flag],[data-adventure],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
     if (!t) return;
 
     if (t.classList.contains('tab')) {
@@ -2581,6 +2899,10 @@
         if (delivery) return;
         S.meditating = !S.meditating;
         log(S.meditating ? '🧘 你盘腿坐下，开始吐纳灵气。' : '🧘 你站起身，拍拍道袍上的灰。', 'l-sys');
+        render();
+        break;
+      case 'btnSound':
+        SFX.toggle();
         render();
         break;
       case 'btnHelp':
@@ -2649,6 +2971,90 @@
         break;
     }
   });
+
+  /* ---------------- 键盘快捷键与桌面手感 ---------------- */
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var modalOn = !document.getElementById('modalMask').classList.contains('hidden');
+    if (modalOn) {
+      if (e.key === 'Escape') {
+        var cancelBtn = [...document.querySelectorAll('#modalChoices .modal-choice:not(:disabled)')].find(function (b) {
+          return /再想想|再考虑一下|取消|先不接/.test(b.textContent);
+        });
+        if (cancelBtn) { e.preventDefault(); SFX.paper(); clickElSim(cancelBtn); }
+        return;
+      }
+      if (e.key === ' ') {
+        e.preventDefault();
+        var mt = document.getElementById('modalText');
+        if (mt && mt.classList.contains('typing') && mt.onclick) { mt.onclick(); return; }
+        var all = [...document.querySelectorAll('#modalChoices .modal-choice:not(:disabled)')];
+        if (!all.length) return;
+        var cont = all.find(function (b) { return /继续赶路|继续探查|告辞|谢谢|明白|妥了|好/.test(b.textContent); }) || all[all.length - 1];
+        clickElSim(cont);
+        return;
+      }
+      if (/^[1-9]$/.test(e.key)) {
+        e.preventDefault();
+        var idx = parseInt(e.key, 10) - 1;
+        var btns = [...document.querySelectorAll('#modalChoices .modal-choice')];
+        if (btns[idx] && !btns[idx].disabled) clickElSim(btns[idx]);
+      }
+      return;
+    }
+    if (e.key === ' ') {
+      var sc = document.getElementById('settleCard');
+      if (sc && !sc.classList.contains('hidden')) { e.preventDefault(); dismissSettle(); }
+      return;
+    }
+    var map = { q: 'orders', w: 'shop', e: 'cult', r: 'codex', t: 'settings' };
+    var k = e.key.toLowerCase();
+    if (map[k]) {
+      var tabBtn = document.querySelector('.tab[data-tab="' + map[k] + '"]');
+      if (tabBtn) { SFX.paper(); tabBtn.click(); }
+    }
+  });
+  function clickElSim(el) { if (el && !el.disabled) el.click(); }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('.btn, .tab, [data-accept], .skill-btn')) {
+      if (!e.target.closest('#modalChoices .modal-choice')) SFX.click();
+    }
+  });
+
+  // 卡牌鼠标视差浮起（仅精确指针设备）
+  (function () {
+    var fine = true;
+    try { fine = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) {}
+    if (!fine) return;
+    var main = document.getElementById('main');
+    if (!main) return;
+    main.addEventListener('pointermove', function (e) {
+      var card = e.target && e.target.closest ? e.target.closest('.order') : null;
+      if (!card) return;
+      var r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var dx = (e.clientX - r.left) / r.width - 0.5;
+      var dy = (e.clientY - r.top) / r.height - 0.5;
+      card.style.setProperty('--ry', (dx * 3.2).toFixed(2) + 'deg');
+      card.style.setProperty('--rx', (-dy * 3.2).toFixed(2) + 'deg');
+    });
+    main.addEventListener('pointerout', function (e) {
+      var card = e.target && e.target.closest ? e.target.closest('.order') : null;
+      if (!card) return;
+      if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+      card.style.setProperty('--rx', '0deg');
+      card.style.setProperty('--ry', '0deg');
+    });
+  })();
+
+  syncSoundButtons();
+  (function () { var qb = document.getElementById("btnQuickSound"); if (qb) qb.addEventListener("click", function () { SFX.toggle(); }); })();
 
   /* ---------------- 启动 ---------------- */
   var loaded = load();
