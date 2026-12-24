@@ -28,9 +28,9 @@ export const resourceSections: ResourceSection[] = [
   },
   {
     slug: 'experiments',
-    title: '小实验',
-    english: 'Lab',
-    description: '保留真正能用的小工具，不承诺完整产品或持续服务。',
+    title: '小游戏',
+    english: 'Arcade',
+    description: '浏览器里点开即玩的小游戏，收录第三方佳作与自制作品。',
   },
 ]
 

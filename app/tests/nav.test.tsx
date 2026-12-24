@@ -7,7 +7,7 @@ const sections = [
   ['资源指南', '/resources/guides'],
   ['工具驿站', '/resources/tools'],
   ['学习小径', '/resources/trails'],
-  ['小实验', '/resources/experiments'],
+  ['小游戏', '/resources/experiments'],
 ] as const
 
 describe('AI绿洲资源目录页', () => {
@@ -22,7 +22,7 @@ describe('AI绿洲资源目录页', () => {
     expect(screen.getByRole('region', { name: '为什么是 AI绿洲' })).toHaveAttribute('id', 'about-oasis')
     expect(screen.queryByPlaceholderText('搜索工具…')).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'AI 工具驿站' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /打开小实验/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /打开小游戏/ })).not.toBeInTheDocument()
     expect(screen.getByText(/在漫天的噪音里，过滤出少量真正解渴的东西/)).toBeInTheDocument()
   })
 })

@@ -13,7 +13,7 @@ describe('资源区四个独立页面', () => {
     ['guides', '资源指南', '/resources/guides'],
     ['tools', '工具驿站', '/resources/tools'],
     ['trails', '学习小径', '/resources/trails'],
-    ['experiments', '小实验', '/resources/experiments'],
+    ['experiments', '小游戏', '/resources/experiments'],
   ] as const)('%s 有返回资源区、独立栏目导航和当前页面状态', (section, label, href) => {
     renderSection(section)
     expect(screen.getByRole('link', { name: /返回资源区/ })).toHaveAttribute('href', '/resources')
@@ -55,10 +55,11 @@ describe('资源区四个独立页面', () => {
     expect(screen.getByPlaceholderText('搜索路标…')).toBeInTheDocument()
   })
 
-  it('小实验独立页保留实验入口', () => {
+  it('小游戏独立页保留游戏入口并展示自制标识', () => {
     renderSection('experiments')
-    expect(screen.getByRole('heading', { name: '小实验', level: 1 })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /打开小实验/ }).length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: '小游戏', level: 1 })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /打开小游戏/ }).length).toBeGreaterThan(0)
+    expect(screen.getByText('自制')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText('搜索工具…')).not.toBeInTheDocument()
   })
 
@@ -66,7 +67,7 @@ describe('资源区四个独立页面', () => {
     ['guides', '资源指南'],
     ['tools', 'AI 工具驿站'],
     ['trails', '学习小径'],
-    ['experiments', '小实验'],
+    ['experiments', '小游戏'],
   ] as const)('旧资源锚点 #%s 映射到独立页面', (section, heading) => {
     render(
       <MemoryRouter initialEntries={[`/resources#${section}`]}>

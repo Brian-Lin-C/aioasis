@@ -17,7 +17,7 @@ export default function ResourcesPage() {
         <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">AI Oasis · Resources</span>
         <h1 className="mt-4 font-display text-4xl font-bold text-fg md:text-5xl">AI绿洲 · 资源区</h1>
         <p className="mt-5 max-w-2xl leading-relaxed text-muted">
-          这里保留我审核过的资源指南、AI 工具、学习路径和小实验。它们是主站的附属内容，不替代项目与博客，也不承诺第三方链接长期可用。
+          这里保留我审核过的资源指南、AI 工具、学习路径和小游戏。它们是主站的附属内容，不替代项目与博客，也不承诺第三方链接长期可用。
         </p>
       </MaskReveal>
 

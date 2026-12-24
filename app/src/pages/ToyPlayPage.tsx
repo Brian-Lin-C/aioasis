@@ -10,12 +10,12 @@ export default function ToyPlayPage() {
   if (!toy) {
     return (
       <div className="mx-auto flex min-h-screen max-w-4xl flex-col items-center justify-center gap-5 px-6 text-center">
-        <p className="font-display text-2xl font-bold text-fg">没有找到这个小实验</p>
+        <p className="font-display text-2xl font-bold text-fg">没有找到这个小游戏</p>
         <Link
           to="/resources/experiments"
           className="rounded-full border border-oasis/40 px-5 py-2 font-mono2 text-xs tracking-[0.2em] text-oasis transition-all duration-500 hover:bg-oasis hover:text-bg"
         >
-          返回小实验
+          返回小游戏
         </Link>
       </div>
     )
@@ -31,10 +31,11 @@ export default function ToyPlayPage() {
           className="flex min-h-11 items-center gap-2 rounded-full px-2 font-mono2 text-xs tracking-[0.2em] text-muted transition-colors duration-500 hover:text-fg"
         >
           <ArrowLeft size={14} />
-          小实验
+          小游戏
         </Link>
         <div className="flex min-w-0 items-baseline gap-2">
           <h1 className="truncate font-display text-sm font-semibold text-fg">{toy.name}</h1>
+          {toy.original && <span className="shrink-0 rounded-full border border-oasis/40 bg-oasis/10 px-1.5 py-0.5 text-[10px] font-medium text-oasis">自制</span>}
           <span className="hidden font-mono2 text-[10px] uppercase tracking-[0.2em] text-sand sm:inline">
             {toy.nameEn}
           </span>

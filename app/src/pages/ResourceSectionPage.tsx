@@ -40,22 +40,22 @@ function GuidesSection() {
 
 function ExperimentsSection() {
   return (
-    <section id="experiments" aria-label="小实验" className="mt-12 scroll-mt-28">
+    <section id="experiments" aria-label="小游戏" className="mt-12 scroll-mt-28">
       <MaskReveal>
-        <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">Lab</span>
-        <h1 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">小实验</h1>
-        <p className="mt-4 max-w-[36em] text-muted">保留几个浏览器里就能使用的小实验。只描述当前功能，不承诺完整产品、账号系统或持续服务。</p>
+        <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">Arcade</span>
+        <h1 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">小游戏</h1>
+        <p className="mt-4 max-w-[36em] text-muted">浏览器里点开即玩的小游戏：有收录的第三方佳作，也有本站自制作品。</p>
       </MaskReveal>
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {toys.map((toy) => (
           <Link key={toy.slug} to={`/toys/${toy.slug}`} className="glass glass-hover group flex min-h-56 flex-col justify-between rounded-2xl p-6">
             <div>
               <span className="font-mono2 text-[11px] uppercase tracking-[0.25em] text-sand">{toy.nameEn}</span>
-              <h2 className="mt-4 font-display text-xl font-semibold text-fg group-hover:text-oasis">{toy.name}</h2>
+              <div className="mt-4 flex items-center gap-2 flex-wrap"><h2 className="font-display text-xl font-semibold text-fg group-hover:text-oasis">{toy.name}</h2>{toy.original && <span className="rounded-full border border-oasis/40 bg-oasis/10 px-2 py-0.5 text-[10px] font-medium text-oasis">自制</span>}</div>
               <p className="mt-3 text-sm leading-relaxed text-muted">{toy.description}</p>
               <div className="mt-4 flex flex-wrap gap-2">{toy.tags.map((tag) => <span key={tag} className="rounded-full border border-fg/15 px-2.5 py-0.5 font-mono2 text-[10px] text-muted">{tag}</span>)}</div>
             </div>
-            <span className="mt-6 inline-flex items-center gap-2 text-sm text-oasis">打开小实验 <ArrowUpRight size={14} aria-hidden /></span>
+            <span className="mt-6 inline-flex items-center gap-2 text-sm text-oasis">打开小游戏 <ArrowUpRight size={14} aria-hidden /></span>
           </Link>
         ))}
       </div>

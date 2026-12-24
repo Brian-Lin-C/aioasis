@@ -26,7 +26,7 @@ export function getRouteMetadata(pathname: string): RouteMetadataValue {
   }
   if (pathname === '/resources') return {
     title: `AI绿洲资源区｜${SITE_NAME}`,
-    description: '集中浏览审核后的资源指南、AI 工具驿站、学习小径和浏览器小实验。',
+    description: '集中浏览审核后的资源指南、AI 工具驿站、学习小径和浏览器小游戏。',
   }
   if (pathname.startsWith('/resources/')) {
     const section = getResourceSection(pathname.slice('/resources/'.length).replace(/\/+$/, ''))
@@ -47,8 +47,8 @@ export function getRouteMetadata(pathname: string): RouteMetadataValue {
     description: '词典正文与术语数据已从主站移除，可前往资源指南或返回首页。',
   }
   if (pathname.startsWith('/toys/')) return {
-    title: `小实验｜${SITE_NAME}`,
-    description: 'AI绿洲资源区中的浏览器小实验。',
+    title: `小游戏｜${SITE_NAME}`,
+    description: 'AI绿洲资源区中的浏览器小游戏。',
   }
   if (pathname === '/blog' || pathname.startsWith('/blog/')) return {
     title: `正在前往新博客｜${SITE_NAME}`,

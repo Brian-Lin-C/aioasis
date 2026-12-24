@@ -13,6 +13,7 @@ export const toys: Toy[] = [
     description: '穿越修仙界重操旧业：接单、赶路、拿好评，雇佣骑手自动跑单，离线也在赚灵石。',
     tags: ['文字经营', '修仙', '放置挂机', '多结局'],
     author: 'LC',
+    original: true,
   },
   {
     slug: 'liferestart',

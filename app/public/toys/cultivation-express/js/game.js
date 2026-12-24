@@ -130,7 +130,14 @@
       return DATA.AREAS[i].lv <= lv;
     });
   }
-  function orderSlots() { return 3 + tLv('eye'); }
+  function home() { if (!S.flags.home) S.flags.home = {}; return S.flags.home; }
+  function homeLv(id) { return home()[id] || 0; }
+  function maxMana() { return homeLv('spring') >= 3 ? 130 : 100; }
+  function riderInterval() { return homeLv('shelf') >= 3 ? 34 : DATA.RIDERS.interval; }
+  function offlineCapSec() { return (homeLv('shelf') >= 3 ? 12 : 8) * 3600; }
+  function flagLv() { return S.flags.flagLv || 0; }
+  function flagCost() { return Math.round(350 * Math.pow(1.5, flagLv())); }
+  function orderSlots() { return 3 + tLv('eye') + (homeLv('shelf') >= 1 ? 1 : 0); }
   function regulars() { return S.flags.regulars || {}; }
   function regularCount() {
     var n = 0, rg = regulars();
@@ -138,7 +145,8 @@
     return n;
   }
   function dodgeChance() {
-    return clamp(85 - 20 * (S.flags.dodges || 0) + 5 * (S.arts.shenshi - 1), 20, 90);
+    var bonus = (S.flags.lotusDodges || 0) > 0 ? 15 : 0;
+    return clamp(85 - 20 * (S.flags.dodges || 0) + 5 * (S.arts.shenshi - 1) + bonus, 20, 95);
   }
 
   /* ---------------- 天机（修仙历 · 每 12 分钟轮换，突破境界立即易天） ---------------- */
@@ -383,7 +391,7 @@
   function autoPay() {
     var a = DATA.AREAS[autoArea()];
     var eff = autoArea() <= 1 ? DATA.RIDERS.efficiency : DATA.DISPATCH[autoArea() - 2].eff;
-    return Math.max(1, Math.round((a.payMin + a.payMax) / 2 * eff));
+    return Math.max(1, Math.round((a.payMin + a.payMax) / 2 * eff * (1 + 0.06 * flagLv())));
   }
   function completeAutoOrders(n) {
     if (n <= 0) return;
@@ -391,8 +399,18 @@
     var prev = S.flags.autoOrders || 0;
     S.stones += gain;
     S.flags.autoOrders = prev + n;
+    // 放置反哺：代送单也能让东家涨经验与功德
+    S.exp += n * 2;
+    S.flags.autoMeritAcc = (S.flags.autoMeritAcc || 0) + n;
+    var gotMerit = 0;
+    while (S.flags.autoMeritAcc >= 8) { S.flags.autoMeritAcc -= 8; S.merit += 1; gotMerit++; }
     if (Math.floor(prev / 25) < Math.floor(S.flags.autoOrders / 25)) {
-      log('🐣 小弟们已累计代送 ' + S.flags.autoOrders + ' 单（ +' + gain + ' 灵石入账）。', 'l-sys');
+      log('🐣 小弟们已累计代送 ' + S.flags.autoOrders + ' 单（最近 +' + gain + ' 灵石，带队经验功德亦有所进）。', 'l-sys');
+    }
+    var lvB = S.flags.lastLevel || 1, lvA = level();
+    if (lvA > lvB) {
+      S.flags.lastLevel = lvA;
+      log('🎉 带队有方！你在小弟们的奔波中受益良多，境界水到渠成突破至「' + DATA.LEVELS[lvA - 1].title + '」（试炼见订单页）！', 'l-gold');
     }
   }
 
@@ -475,7 +493,7 @@
 
     var customer;
     var npcId = null;
-    if (!sp && Math.random() < 0.06) {
+    if (!sp && Math.random() < (homeLv('teaRoom') >= 3 ? 0.12 : 0.06)) {
       // 招牌 NPC 亲自下单
       var cands = DATA.NPCS.filter(function (n) {
         return (n.id === 'sword' || n.id === 'pill') && DATA.AREAS[n.area].lv <= lv;
@@ -485,6 +503,11 @@
         customer = npc.name;
         npcId = npc.id;
       }
+    }
+    // 铁牛结拜：镖局联营单（好感 6）
+    var biaoLian = false;
+    if (!sp && !npcId && relOf('biao').trust >= 6 && Math.random() < 0.2) {
+      biaoLian = true;
     }
     if (sp && sp.customer) {
       customer = sp.customer;
@@ -496,9 +519,9 @@
       customer = pick(pool);
     }
 
-    var pay = rnd(area.payMin, area.payMax) * (sp ? sp.payMul : 1);
+    var pay = rnd(area.payMin, area.payMax) * (sp ? sp.payMul : 1) * (biaoLian ? 1.4 : 1);
     var demonFavor = false;
-    if (!sp && areaIdx === 4 && relOf('demon').trust >= 3 && Math.random() < 0.25) {
+    if (!sp && !biaoLian && areaIdx === 4 && relOf('demon').trust >= 3 && Math.random() < 0.25) {
       demonFavor = true;
       pay *= 1.5;
     }
@@ -521,10 +544,10 @@
       area: areaIdx,
       pay: Math.round(pay),
       limit: limit,
-      special: sp ? sp.id : (demonFavor ? 'demonfavor' : null),
+      special: sp ? sp.id : (biaoLian ? 'biaolian' : demonFavor ? 'demonfavor' : null),
       npc: npcId,
       regular: isRegular,
-      note: sp ? sp.note : demonFavor ? '魔尊赏脸单：魔宫点名让你跑这一趟，报酬 ×1.5。' : (swordRush ? '🗡️ 剑修急单：报酬 ×1.8，时限更紧，师兄等着练剑前用膳。' : npcId ? '🤝 招牌人物的单：好评可提升你们的关系。' : isRegular ? '❤️ 熟客单：报酬 +30%，送达必有小费。' : null),
+      note: sp ? sp.note : biaoLian ? '铁牛镖局联营单：兄弟照应，凶险减少、报酬 +40%。' : demonFavor ? '魔尊赏脸单：魔宫点名让你跑这一趟，报酬 ×1.5。' : (swordRush ? '🗡️ 剑修急单：报酬 ×1.8，时限更紧，师兄等着练剑前用膳。' : npcId ? '🤝 招牌人物的单：好评可提升你们的关系。' : isRegular ? '❤️ 熟客单：报酬 +30%，送达必有小费。' : null),
     };
   }
 
@@ -548,8 +571,15 @@
   function refillOrders() {
     var gate = pendingGate();
     while (orders.length < orderSlots()) orders.push(genOrder());
-    if (gate && !orders.some(function (o) { return o.trial; })) {
-      orders[orders.length - 1] = makeTrialOrder(gate);
+    if (gate) {
+      var exist = null;
+      orders.forEach(function (o) { if (o.trial) exist = o; });
+      if (exist) {
+        orders = orders.filter(function (o) { return o !== exist; });
+      } else {
+        exist = makeTrialOrder(gate);
+      }
+      orders.unshift(exist);
     }
     save();
   }
@@ -577,10 +607,23 @@
 
   function beginDelivery(id, routeId) {
     if (delivery) return;
-    var idx = orders.findIndex(function (o) { return o.id === id; });
-    if (idx < 0) return;
-    var order = orders.splice(idx, 1)[0];
+    var idx = -1, order = null;
+    if (String(id).indexOf('adv_') === 0) {
+      order = getAdventureOrder(String(id).slice(4));
+      if (!order) return;
+      S.flags.adventureCd = Date.now() + 150000; // 奇遇接取后进入 2.5 分钟冷却
+      S.flags.adventure = null;
+    } else {
+      idx = orders.findIndex(function (o) { return o.id === id; });
+      if (idx < 0) return;
+      order = orders.splice(idx, 1)[0];
+    }
     order.limit = Math.ceil(order.limit * timeMul());
+    if ((S.flags.biguBuff || 0) > 0) {
+      order.limit = Math.ceil(order.limit * 1.2);
+      S.flags.biguBuff--;
+      log('服下温九的辟谷丹：腹内暖暖，本单时限延长 20%！', 'l-good');
+    }
     var route = routeDef(routeId) || DATA.ROUTES[0];
     var st = routeStats(route);
     order.pay = Math.max(1, Math.round(order.pay * st.pay));
@@ -595,12 +638,18 @@
     var expect = baseTime(order) * st.time / speed();
     var baseEvt = order.area <= 1 ? rnd(0, 1) : order.area <= 2 ? rnd(1, 2) : rnd(1, 3);
     var nEvt = clamp(Math.round(baseEvt * st.event * difficulty().eventMul), 0, 4);
+    if (order.special === 'biaolian') nEvt = Math.max(0, nEvt - 1);
+    if (order.chain && nEvt < 1) nEvt = 1;
     var fracs = [];
     for (var i = 0; i < nEvt; i++) fracs.push(0.18 + Math.random() * 0.64);
     fracs.sort(function (a, b) { return a - b; });
+    if (order.chain && fracs.length) fracs[0] = 0.12 + Math.random() * 0.08;
 
     var safeMode = S.buffs.safeNext > 0;
     S.buffs.safeNext = 0;
+    var initShield = false;
+    if ((S.flags.prayShield || 0) > 0) { S.flags.prayShield--; initShield = true; }
+    if ((S.flags.springShieldNext || 0) > 0 && !initShield) { S.flags.springShieldNext--; initShield = true; }
     var pill = (S.flags.pillBuff || 0) > 0;
     if (pill) S.flags.pillBuff--;
 
@@ -621,10 +670,12 @@
       mana: 100,
       cds: {},
       yufengUntil: 0,
-      shield: false,
+      shield: initShield,
       stealth: false,
       biaoEscort: biaoOn,
       foresight: false,
+      chain: order.chain || null,
+      chainNext: order.chain ? 's1' : null,
     };
     S.meditating = false;
     bumpPersonality(route.pers, 1);
@@ -642,6 +693,7 @@
     if (safeMode) log('🛡️ 平安符生效：本单餐品零损耗。', 'l-good');
     if (pill) log('💊 回春丹的温气护住餐箱：本单餐损减半（存 ' + (S.flags.pillBuff || 0) + ' 枚）。', 'l-good');
     if (biaoOn) log('铁牛大哥按刀随行：本单寻常劫道凶险一概由他挡下！', 'l-gold');
+    if (initShield) log('🛡️ 一层微光裹住餐箱：本单开局自带餐品护盾。', 'l-good');
     refillOrders();
     render();
   }
@@ -673,20 +725,21 @@
   }
 
   /* ---------------- 事件摇号（多结果 · 属性偏移） ---------------- */
-  function calcOutWeights(outs) {
+  function calcOutWeights(outs, isWild) {
+    var wildBoost = (isWild && S.flags.beastToken) ? 1.7 : 1;
     var luckF = 0.7 + S.luck / 100;              // 气运 50 → 1.2；100 → 1.7；0 → 0.7
     var badF = 1.3 - S.luck / 150;               // 气运 50 → 0.97；100 → 0.63；0 → 1.3
     var ji2 = S.arts.shenshi >= 2 ? 1.25 : 1;    // 灵眸 2 级：逢凶化吉
     return outs.map(function (o) {
       var w = o.w;
-      if (o.good) w *= luckF * ji2;
+      if (o.good) w *= luckF * ji2 * wildBoost;
       if (o.bad) w *= badF / ji2;
       return w;
     });
   }
   function oddsTag(ch, revealLv) {
     if (!ch.outs || !ch.outs.length) return '';
-    var ws = calcOutWeights(ch.outs);
+    var ws = calcOutWeights(ch.outs, false);
     var total = ws.reduce(function (a, b) { return a + b; }, 0) || 1;
     var g = 0, b = 0;
     ch.outs.forEach(function (o, i) { if (o.good) g += ws[i]; else if (o.bad) b += ws[i]; });
@@ -700,9 +753,9 @@
     return '大凶';
   }
 
-  function rollOutcome(ch, ctx) {
+  function rollOutcome(ch, ctx, isWild) {
     var outs = ch.outs;
-    var ws = calcOutWeights(outs);
+    var ws = calcOutWeights(outs, isWild);
     var sum = ws.reduce(function (a, b) { return a + b; }, 0);
     var r = Math.random() * sum, out = outs[outs.length - 1];
     for (var i = 0; i < outs.length; i++) {
@@ -712,13 +765,19 @@
     if (out.set) {
       Object.keys(out.set).forEach(function (k) { S.flags[k] = out.set[k]; });
     }
+    if (out.rel && typeof gainTrust === 'function') gainTrust(out.rel.id, out.rel.n);
     var res = out.run ? out.run(ctx) : (out.res || {});
     eff(res);
     if (out.good) questProgress('evtgood', 1);
+    return out;
   }
 
   function triggerEvent() {
     var d = delivery;
+    if (d.chain && d.chainNext && DATA.CHAINS && DATA.CHAINS[d.chain]) {
+      var chn = DATA.CHAINS[d.chain];
+      if (chn.stages[d.chainNext]) { openChainStage(d.chain, d.chainNext); return; }
+    }
     S.__lv = level();
     var ctx = { s: S, order: d.order, eff: eff };
     var recent = S.flags.recentEvents || [];
@@ -754,6 +813,20 @@
     }
     recent.push(evt.id);
     S.flags.recentEvents = recent.slice(-4);
+    S.flags.evtCount = S.flags.evtCount || {};
+    S.flags.evtCount[evt.id] = (S.flags.evtCount[evt.id] || 0) + 1;
+
+    // 铁牛结拜认亲化解凶险（非因果事件）
+    if (relOf('biao').trust >= 6 && !evt.flag && evt.tags && evt.tags.indexOf('danger') >= 0 && Math.random() < 0.4) {
+      countDecision();
+      openModal('山匪认亲 · 自己人！',
+        '前路数名持刀汉子刚要围上来，为首之人忽然眯眼看清了你腰间的镖局铁牌——\n\n「等等！这不是铁牛大哥常提起的拜把子兄弟吗！」\n\n汉子们齐刷刷收了刀，抱拳让开道路，还有人往你餐箱边塞了两个灵果：「自家兄弟，这趟路我们替你看着！」',
+        [{ t: '抱拳致谢，继续赶路', hint: '兄弟情面 · 凶险消解，功德道心微涨', run: function () {
+          eff({ dm: 2, dr: 2, log: '铁牛兄弟的名号响彻黑道白道——劫匪变兄弟，连一杯茶都没耽误！', cls: 'l-gold' });
+          closeModal(); save(); render();
+        } }], { seal: '义' });
+      return;
+    }
 
     // 遁影诀：变故化为「暗中观察」——不参与事件本身，因果标记也不消耗
     if (d.stealth) {
@@ -793,8 +866,9 @@
           t: ch.t, hint: ch.hint, tag: oddsTag(ch, revealLv),
           run: function () {
             countDecision();
+            (S.flags.evtLast = S.flags.evtLast || {})[evt.id] = ch.t;
             if (ch.pers) bumpPersonality(ch.pers, 1);
-            if (ch.outs) rollOutcome(ch, ctx);
+            if (ch.outs) rollOutcome(ch, ctx, !!(evt.tags && evt.tags.indexOf('wild') >= 0));
             else if (ch.run) { var res = ch.run(ctx); if (res) eff(res); }
             closeModal();
             checkAchievements();
@@ -808,15 +882,17 @@
     if (S.arts.shenshi >= 1) {
       var cost = hasBuild('风行剑送流') ? 6 : 8;
       var dc = dodgeChance();
+      var lotusOn = (S.flags.lotusDodges || 0) > 0;
       choices.unshift({
-        t: '👁️ 灵眸绕路',
+        t: '👁️ 灵眸绕路', disabled: S.resolve < cost,
         hint: S.resolve >= cost
-          ? '消耗 ' + cost + ' 道心 · 当前成功率 ' + dc + '%（连续使用递减，失败遭反噬）'
+          ? '消耗 ' + cost + ' 道心 · 当前成功率 ' + dc + '%' + (lotusOn ? '（莲灯护佑：剩余 ' + S.flags.lotusDodges + ' 次不递减）' : '（连续使用递减，失败遭反噬）')
           : '道心不足（需 ' + cost + ' 道心，打坐/好评可回复）',
         run: function () {
           if (S.resolve < cost) { toast('道心不足，灵眸无法施展'); return; }
           S.resolve -= cost;
-          S.flags.dodges = (S.flags.dodges || 0) + 1;
+          if ((S.flags.lotusDodges || 0) > 0) S.flags.lotusDodges--;
+          else S.flags.dodges = (S.flags.dodges || 0) + 1;
           if (Math.random() * 100 < dc) {
             eff({ dt: 4, log: '灵眸微光一闪，你提前绕开了这场麻烦（道心 -' + cost + '）。', cls: 'l-good' });
           } else {
@@ -838,6 +914,16 @@
     if (!S.flags.tipEvent) {
       S.flags.tipEvent = 1;
       evtText = '【第一次遇到变故】你的抉择会影响餐品完整度与耗时，进而决定星级评价；选项下的灰字是后果提示。修炼「灵眸」后还能看破事件内幕。\n\n' + evtText;
+    }
+    // 「按惯例速办」：同一事件见过 3 次以上后提供一键沿用上回抉择
+    var seenCnt = (S.flags.evtCount || {})[evt.id] || 0;
+    var lastT = (S.flags.evtLast || {})[evt.id];
+    if (seenCnt >= 3 && lastT) {
+      var found = null;
+      choices.forEach(function (c) { if (c.t === lastT && !c.disabled && !found && !c.t.includes('灵眸绕路')) found = c; });
+      if (found) {
+        choices.unshift({ t: '速办 · 沿用上次抉择', hint: '故事已熟，不必重读——直接按「' + lastT + '」处理', tag: found.tag, routine: true, run: found.run });
+      }
     }
     openModal(evt.title, evtText, choices, { seal: '险' });
     log('⚠️ 途中变故：' + evt.title, 'l-evt');
@@ -868,14 +954,18 @@
     var pay = o.pay * (0.4 + ig / 160) * (stars >= 4 ? 1.2 : stars === 3 ? 0.9 : 0.6) * payMul() * heatMul * difficulty().payMul;
     pay = Math.max(1, Math.round(pay));
     var tip = 0;
-    var tipChance = 0.15 + 0.12 * S.arts.dianjin + (hasBuild('因果商人流') ? 0.15 : 0);
+    var zhaoCai = Date.now() < (S.flags.zhaocaiUntil || 0);
+    var tipChance = (0.15 + 0.12 * S.arts.dianjin + (hasBuild('因果商人流') ? 0.15 : 0)) * (zhaoCai ? 2 : 1);
     if (good && (o.regular || Math.random() < tipChance)) {
       tip = Math.round(o.pay * (0.2 + Math.random() * 0.4));
       if (hasBuild('因果商人流')) tip = Math.round(tip * 1.25);
+      if (zhaoCai) tip = Math.round(tip * 1.3);
+      if (homeLv('warmStove') >= 2) tip = Math.round(tip * 1.05);
+      if (homeLv('teaRoom') >= 2 && o.regular) tip = Math.round(tip * 1.2);
     }
 
     var meritGain = 0;
-    if (good) meritGain = 3 + o.area + (o.special === 'bigshot' ? 10 : 0) + (o.special === 'demon' ? 8 : 0);
+    if (good) meritGain = 3 + o.area + (o.special === 'bigshot' ? 10 : 0) + (o.special === 'demon' ? 8 : 0) + (o.chain ? 6 : 0);
     var expGain = 8 + o.area * 5 + (good ? 4 : 0) + (o.special ? 10 : 0);
 
     S.stones += pay + tip;
@@ -888,12 +978,20 @@
       S.good++; S.goodStreak++; S.badStreak = 0;
       if (stars === 5) {
         S.fiveStar++;
-        S.luck = clamp(S.luck + 1, 0, 100);
+        if (Math.random() < 0.35) S.luck = clamp(S.luck + 1, 0, 100);
         S.flags.heat = heat + 1;
         if (S.flags.heat >= 2) log('🔥 五星连击 ×' + S.flags.heat + '！报酬加成 +' + Math.min(S.flags.heat * 5, Math.round(heatCap * 100)) + '%', 'l-gold');
         if (S.flags.heat >= 5) unlockAch('heat5');
       }
       S.resolve = clamp(S.resolve + 2, 0, 100);
+      if (homeLv('teaRoom') >= 1) {
+        S.flags.teaCnt = (S.flags.teaCnt || 0) + 1;
+        if (S.flags.teaCnt >= 5) { S.flags.teaCnt = 0; S.resolve = clamp(S.resolve + 2, 0, 100); log('聚灵茶室茶香沁心：额外道心 +2。', 'l-good'); }
+      }
+      if (homeLv('spring') >= 2) {
+        S.flags.springCnt = (S.flags.springCnt || 0) + 1;
+        if (S.flags.springCnt >= 3) { S.flags.springCnt = 0; S.flags.springShieldNext = (S.flags.springShieldNext || 0) + 1; log('灵泉浴池滋养：下一次手动跑单自带餐品护盾。', 'l-good'); }
+      }
       log('✅ 送达！' + starStr + ' 好评 +' + pay + ' 灵石' + (tip ? '（小费 +' + tip + '）' : '') + '，功德 +' + meritGain, 'l-good');
       if (o.special === 'demon') {
         S.flags.demonServed = (S.flags.demonServed || 0) + 1;
@@ -955,6 +1053,10 @@
       }
     }
 
+    // 气运均值回归（防滚雪球焊死100，让惩罚机制重新有存在感）
+    if (S.luck > 55) S.luck = Math.max(55, S.luck - 2);
+    else if (S.luck < 45) S.luck = Math.min(45, S.luck + 1);
+
     // 试炼判定
     if (o.trial && good) {
       S.flags['trial' + o.trial] = 1;
@@ -1004,6 +1106,7 @@
     if (o.area >= 4) unlockAch('area5');
 
     guideAdvance('deliver');
+    refillOrders();
 
     // 修罗道成就（v2.4.2）
     if (difficulty().id === 'hard') {
@@ -1151,6 +1254,270 @@
     render();
   }
 
+  /* ---------------- P2 新玩法核心函数 ---------------- */
+  function rerollCostVal() {
+    var base = hasBuild('慧眼识珠流') ? 3 : 5;
+    if (homeLv('shelf') >= 2) base = Math.max(1, base - 2);
+    return base;
+  }
+  function buyFlag() {
+    if (flagLv() >= 15) { toast('镖旗工装已臻化境（满级）'); return; }
+    var c = flagCost();
+    if (S.stones < c) { toast('灵石不足（需 ' + c + '）'); return; }
+    S.stones -= c;
+    S.flags.flagLv = flagLv() + 1;
+    log('🚩 升级镖旗与骑手装备至 Lv.' + flagLv() + '：全队小弟效率 +6%（当前每单约 ' + autoPay() + ' 灵石）！', 'l-gold');
+    save(); render();
+  }
+
+  function buyHome(id) {
+    var def = (DATA.HOMESTEAD || []).find(function (x) { return x.id === id; });
+    if (!def) return;
+    var cur = homeLv(id);
+    if (cur >= def.costs.length) { toast('已臻化境'); return; }
+    var cost = def.costs[cur];
+    if (S.stones < cost) { toast('灵石不足（需 ' + cost + ' 灵石）'); return; }
+    S.stones -= cost;
+    home()[id] = cur + 1;
+    if (id === 'shelf') refillOrders();
+    log('🏡 洞府修缮「' + def.name + '」至 ' + (cur + 1) + ' 级：' + def.descs[cur], 'l-gold');
+    toast('🏡 修缮落成 · ' + def.name);
+    save(); render();
+  }
+
+  function buyPray(id) {
+    var def = (DATA.PRAYERS || []).find(function (x) { return x.id === id; });
+    if (!def) return;
+    S.flags.prayCd = S.flags.prayCd || {};
+    var now = Date.now(), leftMs = (S.flags.prayCd[id] || 0) - now;
+    if (leftMs > 0) { toast(def.name + ' 尚在灵验期，' + Math.ceil(leftMs / 60000) + ' 分钟后可再祈福'); return; }
+    if (S.merit < def.cost) { toast('功德不足（需 ' + def.cost + ' 功德）'); return; }
+    S.merit -= def.cost;
+    S.flags.prayCd[id] = now + def.cd;
+    if (id === 'pingan') S.flags.prayShield = 3;
+    else if (id === 'zhaocai') S.flags.zhaocaiUntil = now + 60000;
+    else if (id === 'gaiyun') {
+      S.luck = S.luck >= 85 ? clamp(S.luck + 5, 0, 100) : 85;
+      S.flags.offendedDemon = 0;
+    } else if (id === 'lotus') {
+      S.resolve = clamp(S.resolve + 25, 0, 100);
+      S.flags.lotusDodges = 3;
+    }
+    var poem = pick(def.poems);
+    log('🙏 祈福「' + def.name + '」已成（功德 -' + def.cost + '）：' + def.desc, 'l-gold');
+    log('📿 签诗：' + poem, 'l-gold');
+    toast('🙏 ' + def.name + ' · 心诚则灵');
+    checkAchievements(); save(); render();
+  }
+
+  function usePill(kind) {
+    if (kind === 'bigu') {
+      if ((S.flags.biguPills || 0) <= 0) { toast('没有辟谷丹了'); return; }
+      S.flags.biguPills--; S.flags.biguBuff = (S.flags.biguBuff || 0) + 1;
+      log('💊 服下一枚辟谷丹：下一单配送时限 +20%（腹中暖意，脚力绵长）。', 'l-good');
+    } else if (kind === 'qingxin') {
+      if ((S.flags.qingxinPills || 0) <= 0) { toast('没有清心丹了'); return; }
+      S.flags.qingxinPills--; S.resolve = clamp(S.resolve + 25, 0, 100);
+      log('💊 服下一枚清心丹：灵台清明，道心 +25！', 'l-good');
+    }
+    save(); render();
+  }
+
+  function visitNpc(id) {
+    var cfg = (DATA.VISITS || {})[id];
+    if (!cfg) return;
+    S.flags.visitCd = S.flags.visitCd || {};
+    var now = Date.now(), leftMs = (S.flags.visitCd[id] || 0) - now;
+    if (leftMs > 0) { toast('对方正在忙或已歇下，约 ' + Math.ceil(leftMs / 60000) + ' 分钟后可再走动'); return; }
+    if (S.stones < cfg.cost) { toast('备礼的灵石不够（需 ' + cfg.cost + ' 灵石）'); return; }
+    S.stones -= cfg.cost;
+    S.flags.visitCd[id] = now + 4 * 60 * 1000; // 4 分钟现实冷却
+
+    var curTrust = relOf(id).trust;
+    var added = 0, gainMsg = '';
+    if (curTrust < cfg.cap) {
+      var maxAdd = cfg.cap - curTrust;
+      added = Math.min(maxAdd, id === 'demon' ? cfg.gain : (Math.random() < 0.5 ? 1 : cfg.gain));
+      if (added <= 0) added = 1;
+      if (added > maxAdd) added = maxAdd;
+      HgainTrustSafe(id, added);
+      gainMsg = '好感 +' + added;
+    } else {
+      gainMsg = '情谊已至深交门槛，寻常薄礼难再增进（送 TA 的专属订单可更进一步）';
+    }
+
+    var extra = '';
+    if (id === 'pill') {
+      var r = Math.random();
+      if (r < 0.4) { S.flags.pillBuff = (S.flags.pillBuff || 0) + 1; extra = '\n\n💊 温九回赠【回春丹】1 枚（自动生效：下一单餐损减半）。'; }
+      else if (r < 0.7) { S.flags.biguPills = (S.flags.biguPills || 0) + 1; extra = '\n\n💊 温九回赠【辟谷丹】1 枚（可在下方点击服用，下一单时限 +20%）。'; }
+      else { S.flags.qingxinPills = (S.flags.qingxinPills || 0) + 1; extra = '\n\n💊 温九回赠【清心丹】1 枚（可点击服用，立即回复 25 道心）。'; }
+    }
+    openModal('🤝 走动拜访 · ' + idToName(id), pick(cfg.lines) + '\n\n（' + gainMsg + '）' + extra, [
+      { t: '告辞，接着忙活', run: closeModal },
+    ], { seal: '谊' });
+    checkAchievements(); save(); render();
+  }
+
+  function HgainTrustSafe(id, n) {
+    if (typeof gainTrust === 'function') gainTrust(id, n);
+  }
+  function idToName(id) {
+    var n = npcDef(id);
+    return n ? n.name : id;
+  }
+
+  function readDemonLore() {
+    if (relOf('demon').trust < 8) { toast('魔尊与你交情尚浅（需好感 8）'); return; }
+    var cur = S.flags.demonLore || 0;
+    if (cur >= 3) { toast('往事已尽数讲完'); return; }
+    function show(idx) {
+      if (idx >= DATA.DEMON_LORE.length) {
+        S.flags.demonLore = 3;
+        log('🌙 你听完了魔尊三千年的往事——隐藏结局「魔尊的深夜食堂」已解锁团圆番外。', 'l-gold');
+        closeModal(); save(); render();
+        return;
+      }
+      S.flags.demonLore = Math.max(S.flags.demonLore || 0, idx + 1);
+      save(); render();
+      var last = idx === DATA.DEMON_LORE.length - 1;
+      openModal('🌙 魔尊往事（' + (idx + 1) + '/3）', DATA.DEMON_LORE[idx], [
+        { t: last ? '陪他静一会儿（听完往事）' : '继续听下去……', run: function () {
+          if (last) {
+            S.flags.demonLore = 3;
+            log('🌙 往事听罢——日后赴魔尊深夜食堂之约，将有别样结局。', 'l-gold');
+            closeModal();
+          } else show(idx + 1);
+          save(); render();
+        } },
+      ], { seal: '忆' });
+    }
+    show(cur);
+  }
+
+  /* ---------------- 奇遇委托与多幕连环事件 ---------------- */
+  function availableAdventure() {
+    if (delivery) return null;
+    var now = Date.now();
+    if (S.flags.adventure && S.flags.adventure.chain) return S.flags.adventure.chain;
+    if (now < (S.flags.adventureCd || 0)) return null;
+    // 随机挑选一条奇遇（feast 需 Lv4 以上或去过魔域）
+    var pool = ['cave', 'fox'];
+    if (level() >= 4 || (S.flags.demonCount || 0) > 0) pool.push('feast', 'feast'); // feast 权重略高增加人脉线机会
+    var pickId = pool[Math.floor(Math.random() * pool.length)];
+    S.flags.adventure = { chain: pickId };
+    save();
+    return pickId;
+  }
+
+  function getAdventureOrder(chainId) {
+    var ch = DATA.CHAINS[chainId];
+    if (!ch) return null;
+    // 选当前已解锁的最远区域做奇遇背景（报酬更匹配）
+    var areas = unlockedAreas();
+    var areaIdx = areas[areas.length - 1] || 0;
+    var area = DATA.AREAS[areaIdx];
+    return {
+      id: 'adv_' + chainId,
+      customer: '奇遇 · ' + ch.name.split(' · ')[0],
+      food: '随行干粮与心意',
+      area: areaIdx,
+      pay: Math.round((area.payMin + area.payMax) / 2 * 1.6 * 1.2),
+      limit: Math.ceil((10 + area.dist * 10) * 1.6),
+      special: 'adventure',
+      chain: chainId,
+      note: ch.note,
+    };
+  }
+
+  function startAdventure(chainId) {
+    if (delivery) return;
+    var ch = DATA.CHAINS && DATA.CHAINS[chainId];
+    if (!ch) return;
+    var order = getAdventureOrder(chainId);
+    if (!order) return;
+    var w = currentWeather();
+    var choices = DATA.ROUTES.map(function (route) {
+      var st = routeStats(route);
+      var est = Math.ceil(baseTime(order) * st.time / speed());
+      return {
+        t: route.ico + ' ' + route.name + (st.boosted ? ' ✨' : ''),
+        hint: route.desc + ' 预计 ' + est + 's · 事件密度 ×' + st.event.toFixed(1) + ' · 奇遇途中必定发生',
+        run: function () { closeModal(); beginDelivery('adv_' + chainId, route.id); },
+      };
+    });
+    choices.push({ t: '再想想（奇遇会留在榜上等你）', run: closeModal });
+    openModal('✦ 奇遇委托 · ' + ch.name, order.note + '\n\n当前天机：' + w.ico + ' ' + w.name, choices, { seal: '奇' });
+  }
+
+  function openChainStage(chainId, stageId) {
+    var ch = DATA.CHAINS[chainId];
+    if (!ch || !delivery) return;
+    var st = ch.stages[stageId];
+    if (!st) { delivery.chainNext = null; closeModal(); return; }
+    var ctx = { s: S, order: delivery.order, eff: eff };
+    S.__lv = level();
+
+    function advanceWithOut(chObj, isWild) {
+      countDecision();
+      if (chObj.pers) bumpPersonality(chObj.pers, 1);
+      if (chObj.outs) {
+        var outs = chObj.outs;
+        var ws = calcOutWeights(outs, isWild);
+        var sum = ws.reduce(function (a, b) { return a + b; }, 0);
+        var r = Math.random() * sum, out = outs[outs.length - 1];
+        for (var i = 0; i < outs.length; i++) { r -= ws[i]; if (r <= 0) { out = outs[i]; break; } }
+        if (out.set) Object.keys(out.set).forEach(function (k) { S.flags[k] = out.set[k]; });
+        if (out.rel) gainTrust(out.rel.id, out.rel.n);
+        var res = out.run ? out.run(ctx) : (out.res || {});
+        eff(res);
+        if (out.good) questProgress('evtgood', 1);
+        if (out.next) {
+          delivery.chainNext = out.next;
+          save(); render();
+          openChainStage(chainId, out.next);
+          return;
+        }
+      } else if (chObj.run) {
+        var r2 = chObj.run(ctx); if (r2) eff(r2);
+      }
+      delivery.chainNext = null;
+      closeModal();
+      checkAchievements(); save(); render();
+    }
+
+    var revealLv = (delivery.foresight || S.arts.shenshi >= 3) ? 3 : (S.arts.shenshi >= 1 ? 1 : 0);
+    var choices = st.choices
+      .filter(function (chObj) { return !chObj.cond || chObj.cond(ctx); })
+      .map(function (chObj) {
+        return {
+          t: chObj.t, hint: chObj.hint, tag: oddsTag(chObj, revealLv),
+          run: function () { advanceWithOut(chObj, false); },
+        };
+      });
+
+    if (S.arts.shenshi >= 1) {
+      var cost = hasBuild('风行剑送流') ? 6 : 8;
+      choices.unshift({
+        t: '👁️ 灵眸绕路（放弃探查）', disabled: S.resolve < cost,
+        hint: '消耗 ' + cost + ' 道心 · 不进奇遇直接抽身（后续奇遇结束）',
+        run: function () {
+          if (S.resolve < cost) return;
+          S.resolve -= cost;
+          delivery.chainNext = null;
+          log('你运用灵眸避开是非之地，奇遇作罢，专心赶路。', 'l-sys');
+          closeModal(); save(); render();
+        },
+      });
+    }
+    var txt = st.text;
+    if (revealLv >= 3 && stageId === 's1') {
+      txt += '\n\n👁️ 灵眸微光：奇遇自有定数，心怀善念或持名刺者往往能逢凶化吉。';
+    }
+    openModal(st.title, txt, choices, { seal: '奇' });
+    log('✦ 奇遇连环：' + st.title, 'l-evt');
+  }
+
   /* ---------------- 结局 ---------------- */
   function endingAvailable(id) {
     if (S.endings.indexOf(id) >= 0) return false;
@@ -1164,7 +1531,11 @@
     return false;
   }
   function checkDemonEnding() {
-    if (endingAvailable('demon')) doEnding('demon');
+    // 魔尊隐藏结局改为订单页「魔尊的邀约」由玩家主动赴约触发，绝不自动打断
+    if (endingAvailable('demon') && !S.flags.demonInviteNotified) {
+      S.flags.demonInviteNotified = 1;
+      log('🌙 魔尊托人捎来一张请帖（已放在接单页顶部）：你可以随时赴约，也可以先把手头的事做完。', 'l-gold');
+    }
   }
   function doEnding(id) {
     var e = DATA.ENDINGS.find(function (x) { return x.id === id; });
@@ -1175,9 +1546,13 @@
     S.flags.lifeEndings = (S.flags.lifeEndings || 0) + 1;
     unlockAch('ending');
     log('📜 达成结局：' + e.name, 'l-gold');
-    openModal('📜 ' + e.name, e.text + '\n\n—— 第 ' + S.run + ' 世 · 完 ——', [
-      { t: '♻️ 进入轮回（结算天道印记，下一世速度 +5%）', run: reincarnate },
+    var txt = e.text;
+    if (id === 'demon' && (S.flags.demonLore || 0) >= 3) {
+      txt += '\n\n【团圆番外】\n他望着你，忽然笑了：「原来三千年前你送的不是粥……是一个人熬着的那口气。」\n「上一世你在人间给我送了五年的餐，这一世换我在魔宫等了你三千年的外卖。」\n他给你盛了一碗粥，又给自己盛了一碗。窗外的魔火，今夜不冷了。';
+    }
+    openModal('📜 ' + e.name, txt + '\n\n—— 第 ' + S.run + ' 世 · 完 ——', [
       { t: '继续这一世（自由模式）', run: function () { closeModal(); save(); render(); } },
+      { t: '♻️ 满意了，进入轮回（结算天道印记重开）', run: reincarnate },
     ]);
     save();
     render();
@@ -1256,8 +1631,9 @@
   function buyBiaoEscort() {
     if (relOf('biao').trust < 1) { toast('尚未结识铁牛'); return; }
     if ((S.flags.biaoEscort || 0) >= 3) { toast('押运符最多囤 3 张'); return; }
-    if (S.stones < 30) { toast('灵石不足（需 30 灵石）'); return; }
-    S.stones -= 30;
+    var costB = relOf('biao').trust >= 3 ? 18 : 30;
+    if (S.stones < costB) { toast('灵石不足（需 ' + costB + ' 灵石）'); return; }
+    S.stones -= costB;
     S.flags.biaoEscort = (S.flags.biaoEscort || 0) + 1;
     log('购得铁牛押运符一张：下一趟寻常劫道凶险，铁牛替你摆平！', 'l-gold');
     save(); render();
@@ -1360,7 +1736,8 @@
     box.innerHTML = '';
     choices.forEach(function (ch, idx) {
       var b = document.createElement('button');
-      b.className = 'btn modal-choice';
+      b.className = 'btn modal-choice' + (ch.routine ? ' routine-btn' : '');
+      if (ch.disabled) b.disabled = true;
       var inner = '<span class="choice-key">' + (idx < keys.length ? keys[idx] : (idx + 1)) + '</span><span class="choice-body">' +
         '<span class="choice-title">' + esc(ch.t) + '</span>';
       if (ch.tag) inner += '<span class="odds-pill">' + esc(ch.tag) + '</span>';
@@ -1404,19 +1781,20 @@
   /* ---------------- 离线结算 ---------------- */
   function settleOffline() {
     if (!lastSeenSave || S.riders <= 0) return;
-    var away = Math.min((Date.now() - lastSeenSave) / 1000, DATA.RIDERS.offlineCap);
-    if (away < DATA.RIDERS.interval) return;
-    var trips = Math.floor(away / DATA.RIDERS.interval);
+    var away = Math.min((Date.now() - lastSeenSave) / 1000, offlineCapSec());
+    if (away < riderInterval()) return;
+    var trips = Math.floor(away / riderInterval());
     var n = trips * S.riders;
     if (n <= 0) return;
-    var gain = autoPay() * n;
-    var prev = S.flags.autoOrders || 0;
-    S.stones += gain;
-    S.flags.autoOrders = prev + n;
+    var perUnit = autoPay();
+    var expB = S.exp, merB = S.merit;
+    completeAutoOrders(n);
+    var gain = S.stones - (S.stones - n * perUnit); // 灵石增量 = n * perUnit
+    gain = n * perUnit;
     var hours = away >= 3600 ? (away / 3600).toFixed(1) + ' 小时' : Math.round(away / 60) + ' 分钟';
     openModal('🌙 你离开了 ' + hours,
-      '你不在的这段时间，' + S.riders + ' 名骑手小弟顶着寒风酷暑，替你送了 ' + n + ' 单。\n\n' +
-      '自动入账：' + gain + ' 灵石。\n\n（离线收益以 8 小时为上限）',
+      '你不在的这段时间，' + S.riders + ' 名骑手小弟替你送了 ' + n + ' 单。\n\n' +
+      '灵石入账：+' + gain + '　带队经验：+' + (S.exp - expB) + '　功德：+' + (S.merit - merB) + '\n\n（离线收益上限 ' + (homeLv('shelf') >= 3 ? 12 : 8) + ' 小时；小弟代送也能帮你涨境界哦）',
       [{ t: '辛苦了，晚上加鸡腿', run: function () { closeModal(); save(); render(); } }]);
     log('🌙 离线结算：小弟代送 ' + n + ' 单，+' + gain + ' 灵石。', 'l-gold');
   }
@@ -1474,6 +1852,9 @@
     if (Date.now() < S.buffs.speedUntil) parts.push('神速 · 速度×2（剩 ' + Math.ceil((S.buffs.speedUntil - Date.now()) / 1000) + 's）');
     if (S.buffs.safeNext > 0) parts.push('平安符 · 下一单零损耗');
     if ((S.flags.wrathShield || 0) > 0) parts.push('天道庇护 ×' + S.flags.wrathShield);
+    if (Date.now() < (S.flags.zhaocaiUntil || 0)) parts.push('招财香 · 小费翻倍（剩 ' + Math.ceil(((S.flags.zhaocaiUntil || 0) - Date.now()) / 1000) + 's）');
+    if ((S.flags.prayShield || 0) > 0) parts.push('平安醮 · 自带护盾单 ×' + S.flags.prayShield);
+    if ((S.flags.biguBuff || 0) > 0) parts.push('辟谷丹 · 下 ' + S.flags.biguBuff + ' 单时限 +20%');
     return parts.length ? '<div class="small buff-line center">' + parts.join(' · ') + '</div>' : '';
   }
   function renderBuffs() {
@@ -1534,7 +1915,7 @@
       return;
     }
     var d = delivery, now = Date.now();
-    var html = '<div class="mana-row">灵力 <b>' + Math.floor(d.mana) + '</b>/100</div>';
+    var html = '<div class="mana-row">灵力 <b>' + Math.floor(d.mana) + '</b>/' + maxMana() + '</div>';
     availableSkills().forEach(function (sk) {
       var cost = skillCost(sk);
       var cdLeft = d.cds[sk.id] ? Math.ceil((d.cds[sk.id] - now) / 1000) : 0;
@@ -1580,8 +1961,22 @@
     }
     var html = '';
     var rate = goodRate();
-    if ((S.flags.demonCount || 0) >= 3 && S.endings.indexOf('demon') < 0) {
-      html += '<div class="paper-note demon-note"><b>魔尊口信</b>：今夜，再来一趟。本尊有话对你说。</div>';
+    if (endingAvailable('demon')) {
+      html += '<article class="order special demon-invite"><span class="o-seal">邀</span>' +
+        '<div class="o-head"><span class="o-name">魔尊的邀约 · 深夜食堂</span><span class="o-area">隐藏结局 · 由你决定何时赴约</span></div>' +
+        '<div class="o-body">魔尊托人捎来一句话：「今夜，本尊在魔宫备了一桌酒，等一位故人。」</div>' +
+        '<div class="o-note">' + ((S.flags.demonLore || 0) >= 3 ? '你已听过他三千年的往事——这一趟赴约，或许有不一样的团圆。' : '你可以现在赴约（达成结局），也可以先把手头的事做完，随时回来。') + '</div>' +
+        '<div class="o-foot"><div class="o-meta"><span>结局卡 · 不自动触发</span></div><button class="btn primary o-btn" data-ending="demon">应邀赴宴</button></div></article>';
+    }
+    var advId = availableAdventure();
+    if (advId && DATA.CHAINS && DATA.CHAINS[advId]) {
+      var advO = getAdventureOrder(advId), advC = DATA.CHAINS[advId];
+      html += '<article class="order special adv-order"><span class="o-seal">奇</span>' +
+        '<div class="o-head"><span class="o-name">奇遇委托 · ' + advC.name + '</span><span class="o-area">多幕连环奇遇 · 报酬 ×1.6</span></div>' +
+        '<div class="o-body"><span class="o-food">' + DATA.AREAS[advO.area].name + '方向 · 特殊差事</span></div>' +
+        '<div class="o-note">' + advC.note + '</div>' +
+        '<div class="o-foot"><div class="o-meta"><span>酬 <b class="o-pay">' + advO.pay + '</b></span><span>限 <b>' + advO.limit + 's</b></span></div>' +
+        '<button class="btn primary o-btn" data-adventure="' + advId + '">接奇遇出发</button></div></article>';
     }
     var cw = currentWeather();
     var wMin = Math.ceil(weatherNextInSec() / 60);
@@ -1593,7 +1988,7 @@
       var est = Math.ceil(baseTime(o) / speed());
       var risky = est > o.limit;
       var ft = foodTrait(o.food);
-      var sealTxt = o.trial ? '试' : o.special === 'demon' ? '魔' : o.special === 'rush' ? '急' : o.special === 'bigshot' ? '约' : o.special === 'demonfavor' ? '赏' : o.regular ? '熟' : o.npc ? '友' : '';
+      var sealTxt = o.trial ? '试' : o.special === 'demon' ? '魔' : o.special === 'rush' ? '急' : o.special === 'bigshot' ? '约' : o.special === 'biaolian' ? '镖' : o.special === 'demonfavor' ? '赏' : o.regular ? '熟' : o.npc ? '友' : '';
       var sealHtml = sealTxt ? '<span class="o-seal">' + sealTxt + '</span>' : '';
       var tagHtml = ft ? '<span class="food-tag" title="' + esc(ft.name + '：' + ft.desc) + '">' + ft.tag + ' · ' + ft.name + '</span>' : '';
       html += '<article class="order' + (o.trial ? ' trial' : o.special ? ' special' : '') + '">' + sealHtml +
@@ -1608,7 +2003,7 @@
         '</div>' +
         '<button class="btn primary o-btn" data-accept="' + o.id + '">' + (o.trial ? '迎接试炼' : o.special ? '揭榜急送' : '揭榜起送') + '</button></div></article>';
     });
-    var rerollCost = hasBuild('慧眼识珠流') ? 3 : 5;
+    var rerollCost = rerollCostVal();
     html += '<div class="row-btns">' +
       '<button class="btn" id="btnReroll">换一批榜文（-' + rerollCost + ' 灵石）</button>' +
       '<button class="btn' + (S.meditating ? ' primary' : '') + '" id="btnMeditate">' + (S.meditating ? '吐纳调息中…' : '打坐吐纳（功德与道心）') + '</button></div>';
@@ -1620,6 +2015,59 @@
       '<div>骑手榜 · ' + esc(displayName()) + ' <b>' + ps + '</b> 分' + (ps > rs ? '（榜首）' : '（次席）') + '　对　蓝袍宗·燕十三 <b>' + rs + '</b> 分</div>' +
       '</div>';
     pane.innerHTML = html;
+  }
+
+  function homeSvgHtml() {
+    var w = homeLv('warmStove'), t = homeLv('teaRoom'), sh = homeLv('shelf'), sp = homeLv('spring');
+    function lvTxt(n, x, y) { return n > 0 ? '<text x="' + x + '" y="' + y + '" font-size="10" fill="#8d281d" font-family="serif">' + '壹贰叁'.slice(n - 1, n) + '</text>' : ''; }
+    return '<svg viewBox="0 0 600 175" class="home-svg" aria-label="我的洞府小院">' +
+      '<rect x="2" y="2" width="596" height="171" fill="#f5efe1" stroke="#a89777" stroke-width="1"/>' +
+      // 远山淡影
+      '<path d="M10 42 Q60 14 110 40 T210 38 T320 40" fill="none" stroke="#cbbd9e" stroke-width="1.2"/>' +
+      // 围墙与瓦顶
+      '<path d="M30 130 V55 L40 50 L50 55 H560 L570 50 L580 55 V130" fill="none" stroke="#8a785f" stroke-width="1.3"/>' +
+      // 月亮门
+      '<circle cx="538" cy="90" r="22" fill="none" stroke="#8a785f" stroke-width="1.4"/>' +
+      // 翠竹点缀
+      '<path d="M46 126 L50 78 M53 126 L58 85 M50 96 L42 90 M54 104 L62 98" fill="none" stroke="#3b5c47" stroke-width="1.3"/>' +
+      // 主屋
+      '<path d="M230 130 V84 L200 88 L275 58 L350 88 L320 84 V130 Z" fill="none" stroke="#2a2016" stroke-width="1.6"/>' +
+      '<rect x="262" y="100" width="26" height="30" fill="none" stroke="#2a2016" stroke-width="1.3"/>' +
+
+      // 灵火暖灶（左下）
+      (w > 0
+        ? '<g><path d="M62 130 V104 L84 92 L106 104 V130" fill="none" stroke="#2a2016" stroke-width="1.5"/><path d="M96 98 V80 H102 V101" fill="none" stroke="#2a2016" stroke-width="1.3"/>' +
+          '<path d="M' + (98 + 1) + ' 80 Q95 ' + (70 - w * 3) + ' 100 ' + (60 - w * 3) + '" fill="none" stroke="#9b8c72" stroke-width="1.2"/>' +
+          (w >= 1 ? '<path d="M76 130 L80 118 L83 126 L87 114 L91 130 Z" fill="#b33628"/>' : '') +
+          (w >= 3 ? '<circle cx="83" cy="122" r="14" fill="rgba(179,54,40,0.12)" stroke="none"/>' : '') + lvTxt(w, 72, 143) + '</g>'
+        : '<g stroke="#cbbd9e" stroke-dasharray="3 3" fill="none"><rect x="62" y="104" width="44" height="26"/></g><text x="60" y="146" font-size="10" fill="#8a785f">暖灶未建</text>') +
+
+      // 灵泉浴池（左上内院）
+      (sp > 0
+        ? '<g><ellipse cx="165" cy="118" rx="32" ry="13" fill="' + (sp >= 2 ? 'rgba(59,90,105,0.14)' : 'none') + '" stroke="#3b5a69" stroke-width="1.5"/>' +
+          (sp >= 2 ? '<path d="M150 104 Q146 95 151 88 M165 103 Q161 94 166 86" fill="none" stroke="#3b5a69" stroke-width="1.1"/>' : '') +
+          (sp >= 3 ? '<ellipse cx="165" cy="118" rx="20" ry="7" fill="none" stroke="#3b5a69" stroke-width="1.2"/>' : '') + lvTxt(sp, 158, 143) + '</g>'
+        : '<g stroke="#cbbd9e" stroke-dasharray="3 3" fill="none"><ellipse cx="165" cy="118" rx="30" ry="11"/></g><text x="140" y="146" font-size="10" fill="#8a785f">浴池未建</text>') +
+
+      // 乾坤货架（右侧仓廊）
+      (sh > 0
+        ? '<g><rect x="385" y="95" width="46" height="35" fill="none" stroke="#2a2016" stroke-width="1.4"/><path d="M385 ' + (sh >= 3 ? '106' : '112') + ' H431" stroke="#2a2016"/>' +
+          (sh >= 2 ? '<path d="M385 ' + (sh >= 3 ? '117' : '123') + ' H431" stroke="#2a2016"/>' : '') +
+          '<rect x="390" y="' + (sh >= 3 ? '98' : '114') + '" width="10" height="8" fill="rgba(140,95,24,0.25)" stroke="#8c5f18" stroke-width="1"/>' +
+          '<rect x="404" y="' + (sh >= 3 ? '98' : '114') + '" width="10" height="8" fill="rgba(140,95,24,0.25)" stroke="#8c5f18" stroke-width="1"/>' +
+          (sh >= 2 ? '<rect x="396" y="' + (sh >= 3 ? '109' : '125') + '" width="10" height="8" fill="rgba(140,95,24,0.25)" stroke="#8c5f18" stroke-width="1"/>' : '') +
+          (sh >= 3 ? '<rect x="412" y="109" width="10" height="8" fill="rgba(140,95,24,0.25)" stroke="#8c5f18" stroke-width="1"/>' : '') +
+          lvTxt(sh, 403, 143) + '</g>'
+        : '<g stroke="#cbbd9e" stroke-dasharray="3 3" fill="none"><rect x="385" y="100" width="46" height="30"/></g><text x="380" y="146" font-size="10" fill="#8a785f">货架未建</text>') +
+
+      // 聚灵茶室（右前）
+      (t > 0
+        ? '<g><path d="M448 112 L474 98 L500 112 Z" fill="none" stroke="#2a2016" stroke-width="1.4"/><path d="M454 112 V130 M494 112 V130" stroke="#2a2016" stroke-width="1.2"/>' +
+          '<ellipse cx="474" cy="124" rx="11" ry="3" fill="none" stroke="#2a2016"/>' +
+          (t >= 2 ? '<circle cx="474" cy="120" r="2.5" fill="none" stroke="#8c5f18"/>' : '') +
+          (t >= 3 ? '<rect x="470" y="107" width="8" height="9" fill="#b33628"/>' : '') + lvTxt(t, 467, 143) + '</g>'
+        : '<g stroke="#cbbd9e" stroke-dasharray="3 3" fill="none"><ellipse cx="474" cy="124" rx="22" ry="6"/></g><text x="454" y="146" font-size="10" fill="#8a785f">茶室未建</text>') +
+      '</svg>';
   }
 
   function renderShop() {
@@ -1653,19 +2101,18 @@
         '</div>';
     });
 
-    if (relOf('biao').trust >= 1) {
-      html += '<div class="sec-title">人脉助力</div>';
-      html += '<div class="item"><div class="i-info"><div class="i-name">铁牛押运符<span class="lv">存 ' + (S.flags.biaoEscort || 0) + '/3 张</span></div>' +
-        '<div class="i-desc">铁牛大哥亲自押车：下一趟所有寻常劫道凶险一概由他挡下（宿怨寻仇等因果局除外）。</div></div>' +
-        '<button class="btn" data-biao="1"' + ((S.flags.biaoEscort || 0) >= 3 ? ' disabled' : '') + '>30 灵石</button></div>';
-    }
+    html += '<div class="sec-title">雇佣骑手与镖旗工装（自动配送 · 离线也跑单）</div>';
+    var fLv = flagLv();
+    html += '<div class="item"><div class="i-info"><div class="i-name">镖旗与骑手工装<span class="lv">Lv.' + fLv + '/15 · 全队效率 +' + (fLv * 6) + '%</span></div>' +
+      '<div class="i-desc">花费灵石提升小弟装备，持续扩大收益。小弟代送单同时为你积攒带队经验（每单 +2 经验）与功德（每 8 单 +1），离线归来也有成长。</div></div>' +
+      (fLv >= 15 ? '<button class="btn" disabled>已臻化境</button>'
+        : '<button class="btn" data-flag="1">' + flagCost() + ' 灵石</button>') + '</div>';
 
-    html += '<div class="sec-title">雇佣骑手（自动配送 · 离线也跑单）</div>';
     var full = S.riders >= DATA.RIDERS.max;
     html += '<div class="item' + (S.riders > 0 ? ' owned' : '') + '">' +
       '<div class="i-info"><div class="i-name">骑手小弟 ×' + S.riders + '<span class="lv">上限 ' + DATA.RIDERS.max + '</span></div>' +
-      '<div class="i-desc">每名小弟每 ' + DATA.RIDERS.interval + 's 自动送一单，当前送往「' + DATA.AREAS[autoArea()].name +
-      '」，约 ' + autoPay() + ' 灵石/单。离线也会继续跑单（收益 8 小时封顶）。</div></div>' +
+      '<div class="i-desc">每名小弟每 ' + riderInterval() + 's 自动送一单，当前送往「' + DATA.AREAS[autoArea()].name +
+      '」，约 ' + autoPay() + ' 灵石/单。离线也会继续跑单（上限 ' + (homeLv('shelf') >= 3 ? 12 : 8) + ' 小时）。</div></div>' +
       (full ? '<button class="btn" disabled>已满员</button>'
         : '<button class="btn" data-rider="1">' + riderCost() + ' 灵石</button>') +
       '</div>';
@@ -1678,6 +2125,56 @@
         (owned ? '<button class="btn" disabled>已持有</button>'
           : '<button class="btn" data-dispatch="' + i + '"' + (needPrev ? ' disabled' : '') + '>' + dsp.cost + ' 灵石</button>') +
         '</div>';
+    });
+
+    // 人脉往来：押运符 + 主动走动 + 丹药服用
+    html += '<div class="sec-title">人脉往来 · 走动拜访</div>';
+    if (relOf('biao').trust >= 1) {
+      var biaoPrice = relOf('biao').trust >= 3 ? 18 : 30;
+      html += '<div class="item"><div class="i-info"><div class="i-name">铁牛押运符<span class="lv">存 ' + (S.flags.biaoEscort || 0) + '/3 张' + (relOf('biao').trust >= 3 ? ' · 义气价' : '') + '</span></div>' +
+        '<div class="i-desc">铁牛大哥亲自押车：下一趟所有寻常劫道凶险一概由他挡下（宿怨寻仇等因果局除外）。</div></div>' +
+        '<button class="btn" data-biao="1"' + ((S.flags.biaoEscort || 0) >= 3 ? ' disabled' : '') + '>' + biaoPrice + ' 灵石</button></div>';
+    }
+    S.flags.visitCd = S.flags.visitCd || {};
+    DATA.NPCS.forEach(function (npc) {
+      var v = (DATA.VISITS || {})[npc.id];
+      if (!v) return;
+      var rel = relOf(npc.id);
+      var cdLeft = Math.max(0, (S.flags.visitCd[npc.id] || 0) - Date.now());
+      var capReached = rel.trust >= v.cap;
+      var desc = v.label + '（' + v.cost + ' 灵石）· 4 分钟可走动一次。';
+      if (capReached && npc.id !== 'pill') desc += ' 你们已至「' + v.cap + '」情谊门槛，送礼不再加好感；送 TA 专属订单或奇遇可突破。';
+      else desc += ' 好感 ' + v.gain + ' 起（送礼最高至 ' + v.cap + '）。';
+      html += '<div class="item"><div class="i-info"><div class="i-name">' + npc.ico + ' ' + npc.name + '<span class="lv">好感 ' + rel.trust + '</span></div>' +
+        '<div class="i-desc">' + desc + '</div></div>' +
+        '<button class="btn" data-visit="' + npc.id + '"' + (cdLeft > 0 ? ' disabled' : '') + '>' +
+        (cdLeft > 0 ? Math.ceil(cdLeft / 60000) + ' 分钟后' : (capReached && npc.id !== 'pill' ? '叙旧' : '拜访')) + '</button></div>';
+      if (npc.id === 'demon' && rel.trust >= 8 && (S.flags.demonLore || 0) < 3) {
+        html += '<div class="item"><div class="i-info"><div class="i-name">魔尊的三千年往事<span class="lv">已听 ' + (S.flags.demonLore || 0) + '/3</span></div>' +
+          '<div class="i-desc">他今夜似乎有兴致说些旧事。听他讲完三段往事，可解锁隐藏结局的特别番外。</div></div>' +
+          '<button class="btn" data-lore="1">听他讲往事</button></div>';
+      }
+    });
+    // 丹药包（温九回赠）
+    var bg = S.flags.biguPills || 0, qx = S.flags.qingxinPills || 0, hc = S.flags.pillBuff || 0;
+    if (bg > 0 || qx > 0 || hc > 0) {
+      html += '<div class="item"><div class="i-info"><div class="i-name">温九赠药 · 随身丹囊<span class="lv">回春 ' + hc + '（自动）· 辟谷 ' + bg + ' · 清心 ' + qx + '</span></div>' +
+        '<div class="i-desc">辟谷丹：下一单配送时限 +20%；清心丹：立即恢复 25 道心。</div></div>' +
+        '<div class="row-btns" style="margin:0;gap:6px"><button class="btn" data-pill="bigu"' + (bg <= 0 ? ' disabled' : '') + '>服辟谷丹</button>' +
+        '<button class="btn" data-pill="qingxin"' + (qx <= 0 ? ' disabled' : '') + '>服清心丹</button></div></div>';
+    }
+
+    // 洞府驿站装修（SVG 小院图可视化）
+    html += '<div class="sec-title">洞府驿站 · 我的小院</div>' +
+      '<div class="home-panel">' + homeSvgHtml() + '<div class="home-cap">你攒下的灵石，在这里盖成一座真正的小院。每一处修缮都永久生效。</div></div>';
+    (DATA.HOMESTEAD || []).forEach(function (h) {
+      var cur = homeLv(h.id);
+      var maxed = cur >= h.costs.length;
+      html += '<div class="item' + (cur > 0 ? ' owned' : '') + '"><div class="i-info"><div class="i-name">' + h.name +
+        '<span class="lv">Lv.' + cur + '/3</span></div>' +
+        '<div class="i-desc">' + (maxed ? h.descs[2] : '下一级：' + h.descs[cur]) + (cur > 0 && !maxed ? '<br>当前：' + h.descs[cur - 1] : '') + '</div></div>' +
+        (maxed ? '<button class="btn" disabled>已圆满</button>'
+          : '<button class="btn" data-home="' + h.id + '">' + h.costs[cur] + ' 灵石</button>') + '</div>';
     });
 
     html += '<div class="sec-title">传说之物</div>';
@@ -1706,7 +2203,19 @@
     var lv = level();
     var raw = rawLevel();
     var next = raw < DATA.LEVELS.length ? DATA.LEVELS[raw] : null;
-    var html = '<div class="sec-title">修为</div>' +
+    var html = '<div class="sec-title">功德祈福<span class="muted small">　功德 ' + S.merit + ' / 1000 飞升线</span></div>' +
+      '<div class="pray-tip">向城隍庙捐功德求一道庇佑。注意：祈福消耗的是当前功德，会推迟「功德满 1000」飞升结局的进度——请量力取舍。</div>';
+    S.flags.prayCd = S.flags.prayCd || {};
+    (DATA.PRAYERS || []).forEach(function (pr) {
+      var leftMs = Math.max(0, (S.flags.prayCd[pr.id] || 0) - Date.now());
+      var leftMin = Math.ceil(leftMs / 60000);
+      var canAfford = S.merit >= pr.cost;
+      html += '<div class="item"><div class="i-info"><div class="i-name">' + pr.name + '<span class="lv">' + pr.cost + ' 功德 · 灵验间隔 ' + pr.cdMin + ' 分钟</span></div>' +
+        '<div class="i-desc">' + pr.desc + '</div></div>' +
+        '<button class="btn' + (leftMs <= 0 && canAfford ? ' primary' : '') + '" data-pray="' + pr.id + '"' + (leftMs > 0 ? ' disabled' : '') + '>' +
+        (leftMs > 0 ? leftMin + ' 分钟' : pr.cost + ' 功德') + '</button></div>';
+    });
+    html += '<div class="sec-title">修为</div>' +
       '<div class="item"><div class="i-info"><div class="i-name">' + levelTitle() + '<span class="lv">Lv.' + lv + '</span></div>' +
       '<div class="i-desc">经验 ' + S.exp + (next ? ' / ' + next.exp + '（下一境：' + next.title + '）' : '（已至化境）') +
       ' · 当前速度 ' + speed().toFixed(2) + 'x' + (S.legacySpeed ? '（含轮回传承 +' + Math.round(S.legacySpeed * 100) + '%）' : '') +
@@ -1854,6 +2363,13 @@
         '<div><div class="a-name">' + (done ? e.name : '？？？') + '</div>' +
         '<div class="a-desc">' + (done ? '已达成' : e.need) + '</div></div></div>';
     });
+    if (S.flags.beastToken) {
+      html += '<div class="item"><div class="i-info"><div class="i-name">永久信物 · 兽王令<span class="lv">奇遇「铁链灵狐」赠礼</span></div>' +
+        '<div class="i-desc">山林万兽认你作朋友：途中灵兽、仙鹤类事件好结果权重大幅提升。</div></div></div>';
+    }
+    if (S.flags.demonLore) {
+      html += '<div class="muted small" style="margin-top:6px">已听魔尊往事：' + S.flags.demonLore + '/3 段' + (S.flags.demonLore >= 3 ? '（隐藏结局团圆番外已解锁）' : '') + '</div>';
+    }
     html += '<div class="sec-title">生涯</div>' +
       '<div class="muted small">' + esc(displayName()) + ' · 第 ' + S.run + ' 世 · 手动 ' + S.total + ' 单 · 小弟代送 ' + (S.flags.autoOrders || 0) +
       ' 单 · 好评 ' + S.good + ' · 差评 ' + S.bad + ' · 五星 ' + S.fiveStar + ' 次 · 捕蝶 ' + (S.flags.butterflies || 0) +
@@ -1883,7 +2399,7 @@
       '<div class="sec-title">危险区</div>' +
       '<div class="row-btns"><button class="btn danger" id="btnReset">🗑️ 删除存档重新开始</button></div>' +
       '<div class="sec-title">关于</div>' +
-      '<div class="muted small">《我在修仙界送外卖》v2.5.0 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
+      '<div class="muted small">《我在修仙界送外卖》v2.6.0 · 纯文字单机小游戏 · 无外链资源 · 无声音<br>' +
       '题材：修仙 × 外卖 · 玩法：择路配送 + 神通操作 + 情报事件 + 人脉经营 + 因果链 + 轮回天赋 + 多结局</div>';
   }
 
@@ -1920,13 +2436,15 @@
 
     if (delivery) {
       // 灵力回复（弹窗时也回复）
-      delivery.mana = clamp(delivery.mana + 4 * dt, 0, 100);
+      delivery.mana = clamp(delivery.mana + (homeLv('spring') >= 1 ? 5 : 4) * dt, 0, maxMana());
       if (!modalOpen) {
         var d = delivery;
         if (!d.safeMode) {
           var ftNow = foodTrait(d.order.food);
           var ftDecay = ftNow ? (ftNow.id === 'soup' ? 1.15 : ftNow.id === 'cold' ? 0.8 : 1) : 1;
-          d.integrity = clamp(d.integrity - 0.22 * dt * difficulty().decayMul * (1 + 0.03 * Math.max(0, level() - 4)) * (1 - 0.25 * S.box.warm) * (d.pill ? 0.5 : 1) * ftDecay, 0, 100);
+          var stoveMul = homeLv('warmStove') >= 1 ? (1 - 0.08 * homeLv('warmStove')) : 1;
+          if (homeLv('warmStove') >= 3 && ftNow && ftNow.id === 'soup') ftDecay = 1; // 暖灶3级抵消汤水易洒
+          d.integrity = clamp(d.integrity - 0.22 * dt * difficulty().decayMul * (1 + 0.03 * Math.max(0, level() - 4)) * (1 - 0.25 * S.box.warm) * (d.pill ? 0.5 : 1) * ftDecay * stoveMul, 0, 100);
         }
         // 御风诀生效中：进度按 ×1.8 推进
         if (now < d.yufengUntil) d.start -= dt * 0.8 * 1000;
@@ -1958,8 +2476,8 @@
     // 骑手小弟自动配送（弹窗时也不停工）
     if (S.riders > 0) {
       riderAcc += dt;
-      while (riderAcc >= DATA.RIDERS.interval) {
-        riderAcc -= DATA.RIDERS.interval;
+      while (riderAcc >= riderInterval()) {
+        riderAcc -= riderInterval();
         completeAutoOrders(S.riders);
       }
     }
@@ -1969,7 +2487,7 @@
       meditateAcc += dt;
       if (meditateAcc >= (hasBuild('洞玄静观流') ? 6 : 8)) {
         meditateAcc = 0;
-        S.merit += 1;
+        S.merit += (homeLv('spring') >= 3 ? 2 : 1);
         S.resolve = clamp(S.resolve + 1, 0, 100);
         log('🧘 打坐静修，功德 +1，道心 +1。', 'l-sys');
         questProgress('meditate', 1);
@@ -2016,7 +2534,7 @@
 
   /* ---------------- 事件绑定 ---------------- */
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],[data-biao],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
+    var t = ev.target.closest('[data-accept],[data-skill],[data-mount],[data-box],[data-art],[data-ending],[data-rider],[data-dispatch],[data-talent],[data-diff],[data-biao],[data-home],[data-pray],[data-visit],[data-pill],[data-lore],[data-flag],[data-adventure],#btnReroll,#btnMeditate,#btnExport,#btnImport,#btnReset,#btnRename,#btnHelp,.tab');
     if (!t) return;
 
     if (t.classList.contains('tab')) {
@@ -2035,14 +2553,26 @@
     if (t.dataset.rider) { buyRider(); return; }
     if (t.dataset.dispatch) { buyDispatch(parseInt(t.dataset.dispatch, 10)); return; }
     if (t.dataset.biao) { buyBiaoEscort(); return; }
+    if (t.dataset.home) { buyHome(t.dataset.home); return; }
+    if (t.dataset.pray) { buyPray(t.dataset.pray); return; }
+    if (t.dataset.visit) { visitNpc(t.dataset.visit); return; }
+    if (t.dataset.pill) { usePill(t.dataset.pill); return; }
+    if (t.dataset.lore) { readDemonLore(); return; }
+    if (t.dataset.flag) { buyFlag(); return; }
+    if (t.dataset.adventure) { startAdventure(t.dataset.adventure); return; }
     if (t.dataset.talent) { buyTalent(t.dataset.talent); return; }
     if (t.dataset.diff) { setDifficulty(t.dataset.diff); return; }
 
     switch (t.id) {
       case 'btnReroll':
-        if (S.stones < (hasBuild('慧眼识珠流') ? 3 : 5) || delivery) return;
-        S.stones -= hasBuild('慧眼识珠流') ? 3 : 5;
+        var rc = rerollCostVal();
+        if (S.stones < rc || delivery) return;
+        S.stones -= rc;
         orders = [];
+        if (homeLv('shelf') >= 2 && orders.length) {
+          // 货架2级：换出的首批必有一张非试炼单时限宽裕 +20%
+          for (var i0 = 0; i0 < orders.length; i0++) { if (!orders[i0].trial) { orders[i0].limit = Math.round(orders[i0].limit * 1.2); break; } }
+        }
         refillOrders();
         log('🔄 换了新一批订单。', 'l-sys');
         render();

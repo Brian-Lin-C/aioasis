@@ -89,6 +89,8 @@ export interface Toy {
   author?: string
   /** 原仓库地址（合规署名用） */
   repo?: string
+  /** 自制游戏标记：为 true 时展示「自制」标识 */
+  original?: boolean
   /** 原许可证（如 MIT）；LICENSE 原文随游戏目录附带 */
   license?: string
 }
