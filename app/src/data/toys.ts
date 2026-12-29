@@ -3,13 +3,10 @@ import type { Toy } from '../types/content'
 /**
  * 小游戏登记表（只收站长原创）。
  *
- * 两种嵌入方式（在 src/pages/ToyPlayPage.tsx 里用 <iframe> 加载）：
- * 1. 本地嵌入（不填 embedUrl）：把构建好的静态文件放进 app/public/toys/<slug>/，
- *    跟着主站一起部署。不依赖外部服务器，但每次游戏更新都要重新拷文件、重发主站。
- *    → 修仙外卖用这个（主站里的版本比 GitHub 仓库新）。
- * 2. 远程嵌入（填 embedUrl）：iframe 直接加载 GitHub Pages 在线地址，
- *    对应仓库 push 到 main 后 GitHub Actions 自动更新线上版本，主站无需任何改动。
- *    → 正在持续更新的游戏用这个（盲盒、滚炉、别蒸我、净毯）。
+ * 嵌入方式（在 src/pages/ToyPlayPage.tsx 里用 <iframe> 加载）：
+ * 统一走「远程嵌入」——embedUrl 填 GitHub Pages 在线地址，对应游戏仓库 push 到 main
+ * 后自动更新 Pages，主站无需任何改动。如需改回本地嵌入，删掉 embedUrl 并把静态文件
+ * 放进 app/public/toys/<slug>/ 即可。
  */
 export const toys: Toy[] = [
   {
@@ -17,8 +14,9 @@ export const toys: Toy[] = [
     name: '我在修仙界送外卖',
     nameEn: 'Cultivation Express',
     description: '穿越修仙界重操旧业：接单、择路、渡劫，雇佣骑手离线跑单，还有因果链与多结局轮回。',
-    tags: ['文字经营', '修仙', '放置挂机', '本地嵌入'],
+    tags: ['文字经营', '修仙', '放置挂机', '自动更新'],
     original: true,
+    embedUrl: 'https://brian-lin-c.github.io/cultivation-express/',
     repo: 'https://github.com/Brian-Lin-C/cultivation-express',
   },
   {
