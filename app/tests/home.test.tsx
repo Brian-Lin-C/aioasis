@@ -41,10 +41,7 @@ describe('首页', () => {
     }
 
     const about = screen.getByRole('region', { name: '关于我' })
-    expect(within(about).getByRole('link', { name: /lincheng0206@foxmail\.com/ })).toHaveAttribute(
-      'href',
-      'mailto:lincheng0206@foxmail.com',
-    )
+    expect(within(about).queryByRole('link', { name: /Email|@/i })).not.toBeInTheDocument()
     expect(within(about).getByRole('link', { name: /GitHub/ })).toHaveAttribute(
       'href',
       'https://github.com/Brian-Lin-C',

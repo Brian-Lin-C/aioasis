@@ -36,7 +36,7 @@ export default function ToyPlayPage() {
     )
   }
 
-  const src = `${import.meta.env.BASE_URL}toys/${toy.slug}/${toy.entry ?? 'index.html'}`
+  const src = toy.embedUrl ?? `${import.meta.env.BASE_URL}toys/${toy.slug}/${toy.entry ?? 'index.html'}`
 
   return (
     <div className="flex h-screen flex-col overflow-hidden pt-16 md:pt-20">
@@ -63,7 +63,7 @@ export default function ToyPlayPage() {
               rel="noopener noreferrer"
               className="hidden items-center gap-1.5 font-mono2 text-xs tracking-[0.15em] text-muted transition-colors duration-500 hover:text-sand sm:flex"
             >
-              原作{toy.license ? ` · ${toy.license}` : ''}
+              {toy.original ? '源码' : `原作${toy.license ? ` · ${toy.license}` : ''}`}
             </a>
           )}
           <a
@@ -81,7 +81,7 @@ export default function ToyPlayPage() {
         src={src}
         title={toy.name}
         data-lenis-prevent
-        allow="autoplay; fullscreen; gamepad"
+        allow="autoplay; fullscreen; gamepad; pointer-lock"
         className="w-full flex-1 border-0 bg-bg"
       />
     </div>

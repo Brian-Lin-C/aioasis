@@ -40,13 +40,13 @@ describe('布局', () => {
     await waitFor(() => expect(trigger).toHaveFocus())
   })
 
-  it('Footer 含 GitHub、博客、RSS、Email、项目和资源，外链带 noopener', () => {
+  it('Footer 含 GitHub、博客、RSS、项目和资源（不含 Email），外链带 noopener', () => {
     render(<MemoryRouter><SiteFooter /></MemoryRouter>)
+    expect(screen.queryByRole('link', { name: /Email|mailto/i })).not.toBeInTheDocument()
     const expected = new Map([
       ['GitHub', 'https://github.com/Brian-Lin-C'],
       ['博客', BLOG_URL],
       ['RSS', BLOG_RSS_URL],
-      ['Email', 'mailto:lincheng0206@foxmail.com'],
       ['项目', '/projects'],
       ['资源', '/resources'],
     ])

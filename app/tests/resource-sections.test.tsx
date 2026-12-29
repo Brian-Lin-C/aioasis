@@ -55,11 +55,12 @@ describe('资源区四个独立页面', () => {
     expect(screen.getByPlaceholderText('搜索路标…')).toBeInTheDocument()
   })
 
-  it('小游戏独立页保留游戏入口并展示自制标识', () => {
+  it('小游戏独立页保留游戏入口并全部展示自制标识（只收原创）', () => {
     renderSection('experiments')
     expect(screen.getByRole('heading', { name: '小游戏', level: 1 })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /打开小游戏/ }).length).toBeGreaterThan(0)
-    expect(screen.getByText('自制')).toBeInTheDocument()
+    const links = screen.getAllByRole('link', { name: /打开小游戏/ })
+    expect(links.length).toBeGreaterThan(0)
+    expect(screen.getAllByText('自制').length).toBe(links.length)
     expect(screen.queryByPlaceholderText('搜索工具…')).not.toBeInTheDocument()
   })
 

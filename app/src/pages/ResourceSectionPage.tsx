@@ -44,7 +44,7 @@ function ExperimentsSection() {
       <MaskReveal>
         <span className="font-mono2 text-[11px] uppercase tracking-[0.4em] text-sand">Arcade</span>
         <h1 className="mt-3 font-display text-[clamp(2rem,6vw,3.5rem)] font-bold text-fg">小游戏</h1>
-        <p className="mt-4 max-w-[36em] text-muted">浏览器里点开即玩的小游戏：有收录的第三方佳作，也有本站自制作品。</p>
+        <p className="mt-4 max-w-[36em] text-muted">全部是我自己做的原创小游戏：从修仙送外卖、拆盲盒到洗地毯、灌汤包跑酷。浏览器点开即玩，部分作品还在持续更新。</p>
       </MaskReveal>
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {toys.map((toy) => (

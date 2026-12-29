@@ -73,7 +73,7 @@ export interface Trail {
 
 /* ── 绿洲游戏厅 · Arcade ────────────────── */
 
-/** 一个挂载的小游戏：静态文件收在 public/toys/<slug>/ 下，iframe 沙盒加载 */
+/** 一个挂载的小游戏：只收原创。本地静态文件放 public/toys/<slug>/，或填 embedUrl 远程嵌入 */
 export interface Toy {
   /** 目录名，同时是路由 /toys/<slug> */
   slug: string
@@ -84,7 +84,9 @@ export interface Toy {
   /** 一句话简介（展示在卡片上） */
   description: string
   tags: string[]
-  /** 入口文件名，默认 index.html */
+  /** 远程嵌入地址（如 GitHub Pages 自动部署的试玩地址）：填了 iframe 优先加载它，游戏更新无需重发主站 */
+  embedUrl?: string
+  /** 本地入口文件名，默认 index.html（未填 embedUrl 时使用） */
   entry?: string
   author?: string
   /** 原仓库地址（合规署名用） */
