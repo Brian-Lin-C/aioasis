@@ -9,7 +9,7 @@ describe('首页', () => {
     render(<MemoryRouter><Home /></MemoryRouter>)
 
     expect(screen.getByRole('heading', { name: '过拟合的炸鱼薯条', level: 1 })).toBeVisible()
-    expect(screen.getByText('数据科学 · AI 应用 · 项目原型 · 技术写作')).toBeInTheDocument()
+    expect(screen.getByText('个人主页 · 数据科学与 AI 应用')).toBeInTheDocument()
     expect(screen.getByText('记录我把需求做成作品、把问题写成文章的过程。')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '查看项目' })).toHaveAttribute('href', '/projects')
     expect(screen.getByRole('link', { name: '阅读博客' })).toHaveAttribute('href', BLOG_URL)
@@ -17,6 +17,8 @@ describe('首页', () => {
       'href',
       '/projects/puri-ai-ops',
     )
+
+
 
     const projects = screen.getByRole('region', { name: '精选项目' })
     const articles = screen.getByRole('region', { name: '精选文章' })

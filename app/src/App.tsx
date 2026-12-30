@@ -14,7 +14,6 @@ import GuidePage from './pages/GuidePage'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
 import NotFound from './pages/NotFound'
-import CursorGlow from './components/motion/CursorGlow'
 
 function ScrollManager() {
   const { pathname, hash } = useLocation()
@@ -35,7 +34,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <HashRouter>
-        <div className="grain-overlay min-h-screen overflow-x-clip bg-bg text-fg">
+        <div className="min-h-screen overflow-x-clip bg-bg text-fg">
           <a
             href="#main-content"
             className="skip-link"
@@ -47,13 +46,9 @@ export default function App() {
           >
             跳到主要内容
           </a>
-          <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
-            <div className="amb amb-a" /><div className="amb amb-b" /><div className="amb amb-c" />
-          </div>
           <RouteMetadata />
           <ScrollManager />
           <SiteHeader />
-          <CursorGlow />
           <main id="main-content" tabIndex={-1} className="relative z-10">
             <Routes>
               <Route path="/" element={<Home />} />

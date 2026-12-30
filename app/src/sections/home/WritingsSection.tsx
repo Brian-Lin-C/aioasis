@@ -3,29 +3,31 @@ import { ArrowUpRight } from 'lucide-react'
 import { getFeaturedArticles, type FeaturedArticle } from '../../data/articles'
 import { BLOG_URL } from '../../config/site'
 import { SectionHeading } from './AboutSection'
-import MaskReveal from '../../components/motion/MaskReveal'
+import RollingText from '../../components/motion/RollingText'
 
-function ArticleCard({ article }: { article: FeaturedArticle }) {
+function ArticleRow({ article }: { article: FeaturedArticle }) {
   const body = (
-    <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono2 text-[11px] text-sand">
+    <div className="grid items-baseline gap-2 md:grid-cols-12 md:gap-6">
+      <div className="font-mono2 text-xs text-muted md:col-span-3">
         <time dateTime={article.date}>{article.date}</time>
-        <span aria-hidden>·</span>
-        <span>{article.category}</span>
+        <span className="ml-3 text-fg/70">{article.category}</span>
       </div>
-      <h3 className="mt-3 font-display text-xl font-semibold leading-snug text-fg transition-colors group-hover:text-oasis">
-        {article.title}
-      </h3>
-      <p className="mt-3 text-sm leading-7 text-muted">{article.excerpt}</p>
-      <span className="mt-5 inline-flex items-center gap-2 text-sm text-oasis">
-        {article.external ? '前往新博客阅读' : '阅读资源指南'} <ArrowUpRight aria-hidden size={15} />
-      </span>
-    </>
+      <div className="md:col-span-8">
+        <h3 className="font-display text-xl font-semibold leading-snug text-fg transition-colors duration-150 group-hover:text-oasis md:text-2xl">
+          {article.title}
+        </h3>
+        <p className="mt-2 max-w-[42em] text-sm leading-7 text-muted">{article.excerpt}</p>
+      </div>
+      <div className="flex justify-end md:col-span-1">
+        <ArrowUpRight aria-hidden size={20} className="text-muted transition-all duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-fg" />
+      </div>
+    </div>
   )
-  const className = 'group block h-full rounded-2xl border border-fg/10 p-6 transition-colors hover:border-oasis/40'
+  const className =
+    'group block rounded-sm py-7 transition-colors duration-150 hover:bg-[color:var(--bg-2)] md:py-8'
 
   return (
-    <article className="h-full">
+    <article>
       {article.external ? (
         <a href={article.href} target="_blank" rel="noopener noreferrer" className={className}>{body}</a>
       ) : (
@@ -37,24 +39,26 @@ function ArticleCard({ article }: { article: FeaturedArticle }) {
 
 export default function WritingsSection() {
   return (
-    <section id="writing" aria-label="精选文章" className="mx-auto max-w-6xl px-4 py-24 sm:px-6 md:py-32">
-      <SectionHeading en="Selected writing" zh="精选文章" />
-      <div className="grid gap-5 md:grid-cols-3">
-        {getFeaturedArticles().map((article, index) => (
-          <MaskReveal key={article.slug} delay={index * 0.06} className="h-full [&>div]:h-full">
-            <ArticleCard article={article} />
-          </MaskReveal>
-        ))}
-      </div>
-      <div className="mt-10 text-center">
+    <section id="writing" aria-label="精选文章" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28">
+      <div className="flex items-end justify-between gap-4">
+        <SectionHeading en="02 · Writing" zh="精选文章" />
         <a
           href={BLOG_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center rounded-full border border-fg/20 px-8 font-mono2 text-xs uppercase tracking-[0.22em] text-fg transition-colors hover:border-oasis hover:text-oasis"
+          className="mb-12 inline-flex shrink-0 items-center gap-1.5 text-sm text-muted hover:text-fg md:mb-14"
         >
-          前往新博客 ↗
+          <RollingText text="前往博客" />
+          <ArrowUpRight aria-hidden size={15} />
         </a>
+      </div>
+
+      <div className="border-b border-[color:var(--line)]">
+        {getFeaturedArticles().map((article) => (
+          <div key={article.slug} className="border-t border-[color:var(--line)] first:border-t-0">
+            <ArticleRow article={article} />
+          </div>
+        ))}
       </div>
     </section>
   )

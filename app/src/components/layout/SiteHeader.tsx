@@ -66,12 +66,12 @@ export default function SiteHeader() {
   }, [open])
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex min-h-11 items-center rounded-full px-3 font-mono2 text-xs tracking-[0.16em] transition-colors ${isActive ? 'text-oasis' : 'text-muted hover:text-fg'}`
+    `inline-flex min-h-11 items-center border-b-2 px-3 text-sm transition-colors duration-150 ${isActive ? 'border-oasis text-fg' : 'border-transparent text-muted hover:text-fg'}`
 
   return (
     <>
       <header className={`fixed inset-x-0 top-0 z-[80] flex items-center justify-between gap-2 px-4 transition-colors sm:px-6 md:px-10 ${scrolled ? 'border-b border-fg/10 bg-bg/80 py-2 backdrop-blur-xl' : 'border-b border-transparent py-3'}`}>
-        <Link to="/" className="shrink-0 whitespace-nowrap font-mono2 text-xs tracking-[0.06em] text-fg sm:text-sm sm:tracking-[0.1em]">
+        <Link to="/" className="shrink-0 whitespace-nowrap font-display text-base font-semibold text-fg sm:text-lg">
           <OasisMark className="oasis-mark mr-2" />{SITE_NAME}
         </Link>
         <div className="flex items-center gap-1 sm:gap-3">
@@ -79,7 +79,7 @@ export default function SiteHeader() {
             {NAV.map((item) => (
               <NavLink key={item.to} to={item.to} className={linkCls} end={item.to === '/'}>{item.zh}</NavLink>
             ))}
-            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 font-mono2 text-xs tracking-[0.16em] text-muted hover:text-fg">
+            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 border-b-2 border-transparent px-3 text-sm text-muted transition-colors duration-150 hover:text-fg">
               博客↗
             </a>
           </nav>

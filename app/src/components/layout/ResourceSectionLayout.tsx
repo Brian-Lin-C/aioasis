@@ -19,16 +19,16 @@ export default function ResourceSectionLayout({
         <ArrowLeft size={15} aria-hidden />
         返回资源区
       </Link>
-      <nav aria-label="资源区导航" className="mt-8 flex flex-wrap gap-2 border-b border-fg/10 pb-6">
+      <nav aria-label="资源区导航" className="mt-8 flex flex-wrap gap-x-2 gap-y-1 border-b border-fg/10">
         {resourceSections.map((item) => (
           <Link
             key={item.slug}
             to={`/resources/${item.slug}`}
             aria-current={item.slug === section ? 'page' : undefined}
-            className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2 text-center font-mono2 text-xs tracking-[0.12em] transition-colors ${
+            className={`-mb-px inline-flex min-h-11 items-center justify-center border-b-2 px-4 text-sm transition-colors duration-150 ${
               item.slug === section
-                ? 'border border-oasis bg-oasis text-bg'
-                : 'glass text-muted hover:border-oasis/50 hover:text-fg'
+                ? 'border-oasis font-medium text-fg'
+                : 'border-transparent text-muted hover:text-fg'
             }`}
           >
             {item.title}

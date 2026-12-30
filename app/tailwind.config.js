@@ -55,7 +55,8 @@ module.exports = {
         sand: "var(--sand)",
       },
       fontFamily: {
-        display: ["'Space Grotesk'", "'PingFang SC'", "'Microsoft YaHei'", "'Noto Sans SC'", "sans-serif"],
+        display: ["'Newsreader'", "'Noto Serif SC'", "'Songti SC'", "'SimSun'", "serif"],
+        sans: ["'Inter'", "'PingFang SC'", "'Hiragino Sans GB'", "'Microsoft YaHei'", "'Noto Sans SC'", "sans-serif"],
         mono2: ["'JetBrains Mono'", "'PingFang SC'", "'Microsoft YaHei'", "monospace"],
       },
       borderRadius: {
