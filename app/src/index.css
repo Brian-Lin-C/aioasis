@@ -197,6 +197,7 @@ iframe {
   /* 双行滚动文字链接：hover 时旧字上滚、新字下滚入 */
   .link-roll {
     display: inline-flex;
+    align-items: flex-start;
     overflow: hidden;
     vertical-align: bottom;
     height: 1.35em;
@@ -205,11 +206,15 @@ iframe {
   .link-roll-inner {
     display: flex;
     flex-direction: column;
+    flex-shrink: 0;
+    height: 2.7em;
     transition: transform 260ms cubic-bezier(0.76, 0, 0.24, 1);
   }
   .link-roll-inner > span {
     display: block;
-    line-height: 1.35;
+    flex-shrink: 0;
+    height: 1.35em;
+    line-height: 1.35em;
   }
   a:hover .link-roll-inner,
   a:focus-visible .link-roll-inner,
