@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowUpRight, Menu, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import OasisMark from '../brand/OasisMark'
 import ThemeToggle from '../motion/ThemeToggle'
 import RollingText from '../motion/RollingText'
@@ -91,10 +91,9 @@ export default function SiteHeader() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="博客"
-              className="nav-item link-sweep inline-flex min-h-11 items-center gap-1 px-3 text-sm text-muted transition-colors duration-150 hover:text-fg"
+              className="nav-item link-sweep inline-flex min-h-11 items-center px-3 text-sm text-muted transition-colors duration-150 hover:text-fg"
             >
               <RollingText text="博客" />
-              <ArrowUpRight aria-hidden size={13} className="opacity-60" />
             </a>
           </nav>
           <ThemeToggle />
@@ -128,7 +127,7 @@ export default function SiteHeader() {
                   {item.zh}
                 </NavLink>
               ))}
-              <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center px-5 font-display text-3xl text-fg">博客↗</a>
+              <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center px-5 font-display text-3xl text-fg">博客</a>
             </nav>
           </motion.div>
       )}
