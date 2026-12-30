@@ -76,8 +76,8 @@ export default function ProjectsSection() {
   const sectionRef = useRef<HTMLElement>(null)
   const mx = useMotionValue(0)
   const my = useMotionValue(0)
-  const sx = useSpring(mx, { stiffness: 380, damping: 30, mass: 0.5 })
-  const sy = useSpring(my, { stiffness: 380, damping: 30, mass: 0.5 })
+  const sx = useSpring(mx, { bounce: 0, duration: 0.3 })
+  const sy = useSpring(my, { bounce: 0, duration: 0.3 })
 
   const onMouseMove = (e: React.MouseEvent) => {
     mx.set(Math.min(e.clientX + 26, window.innerWidth - 360))
@@ -125,31 +125,39 @@ export default function ProjectsSection() {
         ))}
       </div>
 
-      {/* 悬停浮出的示意图预览（弹簧跟随光标；触屏隐藏） */}
-      <motion.div
-        aria-hidden
-        style={{ x: sx, y: sy }}
-        className="pointer-events-none fixed left-0 top-0 z-40 hidden w-80 lg:block"
-      >
-        <AnimatePresence mode="popLayout">
-          {active !== null && (
-            <motion.div
-              key={active}
-              initial={{ opacity: 0, scale: 0.94, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
-              className="overflow-hidden rounded-lg border border-[color:var(--line)] bg-[color:var(--bg)] shadow-[0_18px_44px_-16px_rgba(0,0,0,0.22)]"
-            >
-              <ProjectDiagram index={active} />
-              <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted">
-                <span className="truncate">{projects[active].status}</span>
-                <span className="font-mono2">↗</span>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+      {/* 悬停浮出的示意图预览：外框材质连续，内部内容交叉淡入；位置弹簧跟手不弹跳 */}
+      <AnimatePresence>
+        {active !== null && (
+          <motion.div
+            style={{ x: sx, y: sy }}
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.99, transition: { duration: 0.12, ease: 'easeOut' } }}
+            transition={{ type: 'spring', bounce: 0, duration: 0.25 }}
+            className="pointer-events-none fixed left-0 top-0 z-40 hidden w-80 overflow-hidden rounded-lg border border-[color:var(--line)] bg-[color:var(--bg)] shadow-[0_18px_44px_-16px_rgba(0,0,0,0.22)] lg:block"
+            aria-hidden
+          >
+            <div className="relative h-[145px] w-80">
+              <AnimatePresence initial={false}>
+                <motion.div
+                  key={active}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.12, ease: 'easeOut' }}
+                  className="absolute inset-0"
+                >
+                  <ProjectDiagram index={active} />
+                </motion.div>
+              </AnimatePresence>
+            </div>
+            <div className="flex items-center justify-between px-3 py-2 text-[11px] text-muted">
+              <span className="truncate">{projects[active].status}</span>
+              <span className="font-mono2">↗</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   )
 }

@@ -101,6 +101,7 @@ html {
 body {
   background: var(--bg);
   color: var(--fg);
+  font-optical-sizing: auto;
   font-family: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -256,6 +257,31 @@ iframe {
     height: 2px;
     background: var(--oasis);
     pointer-events: none;
+  }
+
+
+  /* Apple 式按压反馈：按下瞬间响应，松开平滑恢复 */
+  .pressable {
+    transition: transform 100ms ease-out;
+  }
+  .pressable:active {
+    transform: scale(0.97);
+    transition: transform 100ms ease-out;
+  }
+
+  /* 降低透明度/增强对比度系统偏好：顶栏切换为纯实色表面 */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .site-header {
+      background-color: var(--bg) !important;
+      color: var(--fg) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border-bottom-color: var(--line) !important;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pressable:active { transform: none; }
+    .link-roll-inner { transition: opacity 160ms ease-out !important; }
   }
 
   /* 细下划线从左生长 */

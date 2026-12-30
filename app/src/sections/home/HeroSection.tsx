@@ -23,15 +23,15 @@ export default function HeroSection() {
           </p>
 
           <div className="mt-12 flex flex-wrap items-center gap-x-10 gap-y-4 text-base">
-            <Link to="/projects" className="group inline-flex items-center gap-2 text-fg link-sweep">
+            <Link to="/projects" className="pressable group inline-flex items-center gap-2 text-fg link-sweep">
               <RollingText text="查看项目" />
               <ArrowUpRight aria-hidden size={16} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>
-            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" className="group inline-flex items-center gap-2 text-fg link-sweep">
+            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" className="pressable group inline-flex items-center gap-2 text-fg link-sweep">
               <RollingText text="阅读博客" />
               <ArrowUpRight aria-hidden size={16} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </a>
-            <Link to="/resources/experiments" className="group inline-flex items-center gap-2 text-fg link-sweep">
+            <Link to="/resources/experiments" className="pressable group inline-flex items-center gap-2 text-fg link-sweep">
               <RollingText text="玩小游戏" />
               <ArrowUpRight aria-hidden size={16} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>

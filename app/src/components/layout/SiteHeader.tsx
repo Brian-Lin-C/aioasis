@@ -67,11 +67,11 @@ export default function SiteHeader() {
   }, [open])
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `nav-item link-sweep inline-flex min-h-11 items-center px-3 text-sm transition-colors duration-150 ${isActive ? 'text-fg font-medium' : 'text-muted hover:text-fg'}`
+    `nav-item pressable link-sweep inline-flex min-h-11 items-center px-3 text-sm transition-colors duration-150 ${isActive ? 'text-fg font-medium' : 'text-muted hover:text-fg'}`
 
   return (
     <>
-      <header className={`fixed inset-x-0 top-0 z-[80] flex items-center justify-between gap-2 px-4 transition-colors sm:px-6 md:px-10 ${scrolled ? 'border-b border-fg/10 bg-bg/80 py-2 backdrop-blur-xl' : 'border-b border-transparent py-3'}`}>
+      <header className={`site-header fixed inset-x-0 top-0 z-[80] flex items-center justify-between gap-2 px-4 transition-colors sm:px-6 md:px-10 ${scrolled ? 'border-b border-fg/10 bg-bg/80 py-2 backdrop-blur-xl' : 'border-b border-transparent py-3'}`}>
         <Link to="/" className="shrink-0 whitespace-nowrap font-display text-base font-semibold text-fg sm:text-lg">
           <OasisMark className="oasis-mark mr-2" />{SITE_NAME}
         </Link>
