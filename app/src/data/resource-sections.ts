@@ -30,7 +30,7 @@ export const resourceSections: ResourceSection[] = [
     slug: 'experiments',
     title: '小游戏',
     english: 'Arcade',
-    description: '浏览器里点开即玩的小游戏，收录第三方佳作与自制作品。',
+    description: '浏览器里点开即玩的原创小游戏，包含持续迭代的不同玩法版本。',
   },
 ]
 

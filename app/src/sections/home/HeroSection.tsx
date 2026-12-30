@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BLOG_URL } from '../../config/site'
 import RollingText from '../../components/motion/RollingText'
@@ -23,24 +23,17 @@ export default function HeroSection() {
           </p>
 
           <div className="mt-12 flex flex-wrap items-center gap-x-10 gap-y-4 text-base">
-            <Link
-              to="/projects"
-              className="group inline-flex items-center gap-2 text-fg link-underline"
-            >
+            <Link to="/projects" className="group inline-flex items-center gap-2 text-fg link-sweep">
               <RollingText text="查看项目" />
-              <ArrowRight aria-hidden size={17} className="transition-transform duration-150 group-hover:translate-x-0.5" />
+              <ArrowUpRight aria-hidden size={16} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>
-            <a
-              href={BLOG_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex items-center gap-2 text-fg link-underline"
-            >
+            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" className="group inline-flex items-center gap-2 text-fg link-sweep">
               <RollingText text="阅读博客" />
-              <ArrowUpRight aria-hidden size={17} />
+              <ArrowUpRight aria-hidden size={16} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </a>
-            <Link to="/resources/experiments" className="group inline-flex items-center gap-2 text-muted link-underline hover:text-fg">
+            <Link to="/resources/experiments" className="group inline-flex items-center gap-2 text-fg link-sweep">
               <RollingText text="玩小游戏" />
+              <ArrowUpRight aria-hidden size={16} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>
           </div>
 

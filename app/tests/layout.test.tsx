@@ -11,7 +11,7 @@ describe('布局', () => {
     expect(screen.getByRole('link', { name: /过拟合的炸鱼薯条/ })).toHaveClass('shrink-0')
     const nav = screen.getByRole('navigation', { name: '主导航' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['首页', '项目', '资源', '博客↗'])
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(['首页', '项目', '资源', '博客'])
     expect(links[0]).toHaveAttribute('href', '/')
     expect(links[1]).toHaveAttribute('href', '/projects')
     expect(links[2]).toHaveAttribute('href', '/resources')

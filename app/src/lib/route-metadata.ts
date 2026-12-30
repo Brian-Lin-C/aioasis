@@ -48,7 +48,7 @@ export function getRouteMetadata(pathname: string): RouteMetadataValue {
   }
   if (pathname.startsWith('/toys/')) return {
     title: `小游戏｜${SITE_NAME}`,
-    description: 'AI绿洲资源区中的浏览器小游戏。',
+    description: '浏览器里点开即玩的原创小游戏，包含持续迭代的不同玩法版本。',
   }
   if (pathname === '/blog' || pathname.startsWith('/blog/')) return {
     title: `正在前往新博客｜${SITE_NAME}`,

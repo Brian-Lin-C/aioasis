@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Menu, X } from 'lucide-react'
+import { ArrowUpRight, Menu, X } from 'lucide-react'
 import OasisMark from '../brand/OasisMark'
 import ThemeToggle from '../motion/ThemeToggle'
+import RollingText from '../motion/RollingText'
 import { BLOG_URL, SITE_NAME } from '../../config/site'
 
 const NAV = [
@@ -66,7 +67,7 @@ export default function SiteHeader() {
   }, [open])
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex min-h-11 items-center border-b-2 px-3 text-sm transition-colors duration-150 ${isActive ? 'border-oasis text-fg' : 'border-transparent text-muted hover:text-fg'}`
+    `nav-item link-sweep inline-flex min-h-11 items-center px-3 text-sm transition-colors duration-150 ${isActive ? 'text-fg font-medium' : 'text-muted hover:text-fg'}`
 
   return (
     <>
@@ -77,10 +78,23 @@ export default function SiteHeader() {
         <div className="flex items-center gap-1 sm:gap-3">
           <nav aria-label="主导航" className="hidden items-center gap-1 lg:flex">
             {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkCls} end={item.to === '/'}>{item.zh}</NavLink>
+              <NavLink key={item.to} to={item.to} className={linkCls} end={item.to === '/'} aria-label={item.zh}>
+                {({ isActive }) => (
+                  <span data-active={isActive} className="contents">
+                    <RollingText text={item.zh} />
+                  </span>
+                )}
+              </NavLink>
             ))}
-            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 border-b-2 border-transparent px-3 text-sm text-muted transition-colors duration-150 hover:text-fg">
-              博客↗
+            <a
+              href={BLOG_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="博客"
+              className="nav-item link-sweep inline-flex min-h-11 items-center gap-1 px-3 text-sm text-muted transition-colors duration-150 hover:text-fg"
+            >
+              <RollingText text="博客" />
+              <ArrowUpRight aria-hidden size={13} className="opacity-60" />
             </a>
           </nav>
           <ThemeToggle />
